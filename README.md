@@ -70,6 +70,12 @@ Built alongside the [Tufte for Obsidian](https://github.com/PleiadesM/TufteObsid
 
 ## Changelog
 
+- **1.3.0** (2026-08-29)
+  - Now, the Suite speaks 44 languages
+  - Add companion typefaces for 19 scripts, Japanese included
+  - Reorder companion scripts to pick Han character shapes
+  - Fix a Reading-view figure showing the previous image
+  - Pair with theme Tufte 1.19.0
 - **1.2.0** (2026-08-14)
   - Now, the whole Suite speaks Chinese
   - Unify the figure modal's tabs with the settings tab bar

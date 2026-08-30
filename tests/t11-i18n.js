@@ -1,20 +1,22 @@
 "use strict";
 
-// Simplified Chinese localization. Every module and the suite runtime carry
-// their own TUFTE_ZH table plus a tzh(s) helper that reads
-// window.localStorage "language" LAZILY, per call, and falls back to its own
+// Localization. Every module and the suite runtime carry their own generated
+// TUFTE_L10N table (built by build-l10n.js from l10n/strings-*.json) plus a
+// tt(s) helper that reads window.localStorage "language" LAZILY, per call,
+// resolves exact tag → base language → English, and falls back to its own
 // input. So:
 //
-//   * with no Chinese language set, every string must be the exact English
-//     literal it has always been (t3/t5 guard the byte-level DOM; this group
-//     pins the visible text itself), and
-//   * with "language" = zh / zh-CN / zh-TW, the same call sites must render
-//     the Chinese values — identically whether a module runs standalone or
-//     inside the Suite, since the Suite embeds the module verbatim.
+//   * with no language set, every string must be the exact English literal
+//     it has always been (t3/t5 guard the byte-level DOM; this group pins
+//     the visible text itself), and
+//   * with "language" = zh / zh-CN (and zh-TW while no dedicated Traditional
+//     dict ships), the same call sites must render the Chinese values —
+//     identically whether a module runs standalone or inside the Suite,
+//     since the Suite embeds the module verbatim.
 //
 // jsdom refuses localStorage on an opaque origin (the env's own origin), so
 // each case installs a tiny store of its own; the unseeded default therefore
-// also exercises tzh()'s try/catch escape hatch.
+// also exercises tt()'s try/catch escape hatch.
 
 const { loadSuite, loadOriginal, assert } = require("./harness");
 const { ok, eq, deepEq } = assert;
@@ -157,7 +159,7 @@ module.exports = async function t11() {
 
     deepEq(
       typefaceTabLabels(tab.containerEl),
-      ["Latin · 西文", "Chinese · 中文"],
+      ["Latin · 西文", "Companions · 伴随字体"],
       label + ": the typeface tab bar keeps its bilingual labels"
     );
 
@@ -229,7 +231,7 @@ module.exports = async function t11() {
 
   deepEq(
     typefaceTabLabels(zhTab.containerEl),
-    ["西文", "中文"],
+    ["西文", "伴随字体"],
     "the typeface tab bar drops the bilingual pairing under Chinese"
   );
 
@@ -254,14 +256,22 @@ module.exports = async function t11() {
     "…but their blurbs are translated"
   );
 
-  // The Chinese typeface tab's rows, and the figures section captured from
-  // the sub-plugin's own settings tab, are Chinese too.
+  // The Companions tab under Chinese — the default Chinese slot's heading
+  // and rows, plus the add-a-script row — and the figures section captured
+  // from the sub-plugin's own settings tab, are Chinese too.
   zhTab.containerEl.querySelectorAll(".tufte-suite-typeface-tabs button")[1].click();
-  const zhCjkPane = zhTab.containerEl.querySelector(".tufte-suite-typeface-content");
+  const zhCompanionsPane = zhTab.containerEl.querySelector(".tufte-suite-typeface-content");
   deepEq(
-    rowNames(zhCjkPane),
-    ["中文衬线（宋体）", "中文衬线字重（宋体）", "中文无衬线（黑体）", "中文无衬线字重（黑体）"],
-    "the Chinese typeface tab's four rows"
+    rowNames(zhCompanionsPane),
+    [
+      "简体中文",
+      "中文衬线（宋体）",
+      "衬线伴随 — 固定字重",
+      "中文无衬线（黑体）",
+      "无衬线伴随 — 固定字重",
+      "添加伴随文字"
+    ],
+    "the Companions tab's slot heading, four rows and add row under Chinese"
   );
   const zhFiguresSection = Array.from(zhTab.containerEl.children).find(
     (c) => c.tagName === "DIV" && c.className === ""
@@ -312,18 +322,45 @@ module.exports = async function t11() {
   );
 
   // ======================================================================
-  // (c) the prefix rule: zh-TW / zh-CN hit the same table
+  // (c) locale resolution: zh-TW hits its OWN Traditional dict (exact tag
+  // wins), while zh-CN and bare-cased ZH resolve to the Simplified base.
   // ======================================================================
-  for (const tag of ["zh-TW", "zh-CN", "ZH"]) {
+  {
+    const tw = await loadSuite({ seed: withLanguage("zh-TW") });
+    const twTab = renderSuiteTab(tw);
+    deepEq(typefaceTabLabels(twTab.containerEl), ["西文", "伴隨字型"], "zh-TW: typeface tabs Traditional");
+    eq(
+      command(tw.env, "tufte-sidenotes:insert-marginnote").cmd.name,
+      "在段落後插入邊註",
+      "zh-TW: command name Traditional"
+    );
+    deepEq(
+      modalTabLabels(openFigureModal(tw.env)),
+      ["基礎", "多圖", "影像拼圖"],
+      "zh-TW: modal tabs Traditional"
+    );
+  }
+  for (const tag of ["zh-CN", "ZH"]) {
     const v = await loadSuite({ seed: withLanguage(tag) });
     const vTab = renderSuiteTab(v);
-    deepEq(typefaceTabLabels(vTab.containerEl), ["西文", "中文"], tag + ": typeface tabs Chinese");
+    deepEq(typefaceTabLabels(vTab.containerEl), ["西文", "伴随字体"], tag + ": typeface tabs Simplified");
     eq(
       command(v.env, "tufte-sidenotes:insert-marginnote").cmd.name,
       "在段落后插入边注",
-      tag + ": command name Chinese"
+      tag + ": command name Simplified"
     );
-    deepEq(modalTabLabels(openFigureModal(v.env)), ZH_MODAL_TABS, tag + ": modal tabs Chinese");
+    deepEq(modalTabLabels(openFigureModal(v.env)), ZH_MODAL_TABS, tag + ": modal tabs Simplified");
+  }
+  // A locale we ship (ja) resolves; one we don't (xx) falls back to English.
+  {
+    const ja = await loadSuite({ seed: withLanguage("ja") });
+    eq(
+      command(ja.env, "tufte-figures:insert-image-quilt").cmd.name,
+      "画像キルトを挿入",
+      "ja: figures command name Japanese"
+    );
+    const xx = await loadSuite({ seed: withLanguage("xx") });
+    deepEq(modalTabLabels(openFigureModal(xx.env)), EN_MODAL_TABS, "unshipped locale falls back to English");
   }
 
   // A language that merely CONTAINS "zh" must not match (prefix, not search).
@@ -335,7 +372,80 @@ module.exports = async function t11() {
   );
 
   // ======================================================================
-  // (d) standalone module == suite build, under both languages
+  // (d) companions coverage: every script slot's UI text must translate.
+  // Renders the Companions pane with EVERY catalog script added, in en and
+  // zh, and compares position by position: any pair left identical means a
+  // string missed its l10n entry (tt fell back to English). Font-family
+  // option VALUES are language-invariant; the compared texts are names,
+  // descriptions and option labels only.
+  // ======================================================================
+  async function renderEveryCompanion(lang) {
+    const res = await loadSuite({ seed: withLanguage(lang) });
+    const tab = renderSuiteTab(res);
+    tab.containerEl.querySelectorAll(".tufte-suite-typeface-tabs button")[1].click();
+    const paneOf = () => tab.containerEl.querySelector(".tufte-suite-typeface-content");
+    // The add row is the dropdown whose non-empty option values are bare
+    // script ids (no spaces/quotes) — language-independent.
+    const findAdd = () => {
+      const pane = paneOf();
+      return Array.from(pane.querySelectorAll(".setting-item"))
+        .map((el) => res.env.registries.settings.find((s) => s.settingEl === el))
+        .find((s) => {
+          if (!s) return false;
+          const dd = s.components.find((c) => c.kind === "dropdown");
+          if (!dd) return false;
+          const vals = Array.from(dd.selectEl.querySelectorAll("option"))
+            .map((o) => o.getAttribute("value"))
+            .filter((v) => v);
+          return vals.length > 0 && vals.every((v) => /^[a-z][a-z-]*$/.test(v));
+        });
+    };
+    for (;;) {
+      const add = findAdd();
+      if (!add) break;
+      const dd = add.components.find((c) => c.kind === "dropdown");
+      const next = Array.from(dd.selectEl.querySelectorAll("option"))
+        .map((o) => o.getAttribute("value"))
+        .filter((v) => v)[0];
+      if (!next) break;
+      await dd.fireChange(next);
+      await res.env.settle();
+    }
+    const pane = paneOf();
+    const texts = [];
+    for (const el of pane.querySelectorAll(".setting-item")) {
+      const s = res.env.registries.settings.find((x) => x.settingEl === el);
+      if (!s) continue;
+      texts.push("name: " + (el.querySelector(".setting-item-name")?.textContent || ""));
+      texts.push("desc: " + (el.querySelector(".setting-item-description")?.textContent || ""));
+      const dd = s.components.find((c) => c.kind === "dropdown");
+      if (dd) {
+        for (const o of dd.selectEl.querySelectorAll("option")) {
+          texts.push("option: " + o.textContent);
+        }
+      }
+    }
+    return texts;
+  }
+
+  const enTexts = await renderEveryCompanion("en");
+  const zhTexts = await renderEveryCompanion("zh");
+  eq(enTexts.length, zhTexts.length, "companions pane structure is language-invariant");
+  ok(enTexts.length > 300, "the full companions pane renders every script (" + enTexts.length + " texts)");
+  const untranslated = [];
+  for (let i = 0; i < enTexts.length; i++) {
+    if (enTexts[i] === zhTexts[i] && enTexts[i].replace(/^(name|desc|option): /, "").trim()) {
+      untranslated.push(enTexts[i]);
+    }
+  }
+  deepEq(
+    untranslated,
+    [],
+    "every rendered companions string translates under zh (fallback pairs listed)"
+  );
+
+  // ======================================================================
+  // (e) standalone module == suite build, under both languages
   // ======================================================================
   for (const [lang, expectTabs] of [[null, EN_MODAL_TABS], ["zh", ZH_MODAL_TABS]]) {
     const solo = await loadOriginal("figures", { seed: withLanguage(lang) });
@@ -382,5 +492,5 @@ module.exports = async function t11() {
     }
   }
 
-  return "en/zh/zh-TW across suite tab, typefaces, figures modal, commands, notices; standalone parity";
+  return "en/zh/zh-TW across suite tab, typefaces, figures modal, commands, notices; every-script companions coverage; standalone parity";
 };

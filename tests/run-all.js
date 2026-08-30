@@ -11,7 +11,8 @@ const TESTS = [
   ["t8-baseline", "./t8-baseline"],
   ["t9-reload-race", "./t9-reload-race"],
   ["t10-typefaces", "./t10-typefaces"],
-  ["t11-i18n", "./t11-i18n"]
+  ["t11-i18n", "./t11-i18n"],
+  ["t12-stale-section", "./t12-stale-section"]
 ];
 
 const only = process.argv[2];
