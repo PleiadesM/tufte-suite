@@ -70,6 +70,9 @@ Built alongside the [Tufte for Obsidian](https://github.com/PleiadesM/TufteObsid
 
 ## Changelog
 
+- **1.3.1** (2026-11-03)
+  - Sidenote numbers print raised in PDF exports
+  - Pair with theme Tufte 1.22.0
 - **1.3.0** (2026-08-29)
   - Now, the Suite speaks 44 languages
   - Add companion typefaces for 19 scripts, Japanese included

@@ -86,14 +86,19 @@ module.exports = class TufteSidenotesPlugin extends Plugin {
         // source markdown to find each ref's position and wrap the
         // corresponding stripped text into a <sup class="tufte-sidenote-ref">.
         const sectionInfo = getSectionInfo(ctx, el);
+        let printWrap = null;
         if (sectionInfo?.text) {
           wrapStrippedFootnoteRefsFromSource(el, sectionInfo.text);
         } else {
-          this.queueStrippedWrap(el, ctx);
+          const wrapped = this.queueStrippedWrap(el, ctx);
+          // Export to PDF awaits any promise a postprocessor returns
+          // before it prints; everywhere else the wrap stays fire-and-forget.
+          if (isPrintExport(el)) printWrap = wrapped;
         }
         // Defer legacy [^N]:-body callout hydration: it needs an async
         // source read and a render-markdown round-trip.
         this.queueHydrate(el, ctx);
+        return printWrap;
       }
     });
 
@@ -348,14 +353,33 @@ module.exports = class TufteSidenotesPlugin extends Plugin {
   async queueStrippedWrap(el, ctx) {
     // Async fallback when ctx.getSectionInfo(el).text isn't available.
     // Read the source file, slice the section's line range, and wrap.
+    // Export to PDF renders the WHOLE note into one element with
+    // getSectionInfo() returning null; there the note's full source is
+    // the "section". Without this, every sidenote call printed as a
+    // bare full-size digit in the line (a [^N] without its [^N]:
+    // definition is stripped to plain text by the renderer).
+    // Whole-note mode searches far more text than one section does, so it
+    // also skips refs that have a `[^N]:` definition (those render as
+    // real sups, never as stripped text) and matches refs in document
+    // order. It never rejects, because the export awaits this promise and a
+    // rejection would fail the whole PDF.
     const sectionInfo = getSectionInfo(ctx, el);
-    if (!sectionInfo || !ctx.sourcePath) return;
-    const file = this.app.vault.getAbstractFileByPath(ctx.sourcePath);
-    if (!(file instanceof TFile)) return;
-    const source = await this.app.vault.cachedRead(file);
-    const sectionSource = getSectionSource(source, sectionInfo);
-    if (sectionSource) {
-      wrapStrippedFootnoteRefsFromSource(el, sectionSource);
+    const wholeNote = !sectionInfo && isPrintExport(el);
+    if ((!sectionInfo && !wholeNote) || !ctx.sourcePath) return;
+    try {
+      const file = this.app.vault.getAbstractFileByPath(ctx.sourcePath);
+      if (!(file instanceof TFile)) return;
+      const source = await this.app.vault.cachedRead(file);
+      const sectionSource = wholeNote ? source : getSectionSource(source, sectionInfo);
+      if (sectionSource) {
+        wrapStrippedFootnoteRefsFromSource(
+          el,
+          sectionSource,
+          wholeNote ? { skipDefined: true, inOrder: true } : null
+        );
+      }
+    } catch (e) {
+      console.error("tufte-sidenotes: queueStrippedWrap", e);
     }
   }
 
@@ -489,6 +513,12 @@ function isReadingViewContent(el) {
   return Boolean(el.closest(".markdown-preview-view"));
 }
 
+// Export to PDF renders into `body > div.print > .markdown-preview-view`
+// (desktop: in a hidden popup window; mobile: in the app's own document).
+function isPrintExport(el) {
+  return Boolean(el?.closest?.(".print"));
+}
+
 function isCollapsedPane(el) {
   // Marginalia collapse is driven by the stylesheet's
   // `@container tufte-pane (max-width: 760px)` rule, which measures the
@@ -619,7 +649,7 @@ function labelReadingViewInlineRefsFromBrackets(root) {
   });
 }
 
-function wrapStrippedFootnoteRefsFromSource(root, sectionSource) {
+function wrapStrippedFootnoteRefsFromSource(root, sectionSource, opts) {
   // Obsidian's renderer drops `[^N]` when no `[^N]:` definition exists,
   // emitting the label as bare lowercased text concatenated into the
   // surrounding paragraph. To restore a styleable marker we have to use
@@ -692,8 +722,22 @@ function wrapStrippedFootnoteRefsFromSource(root, sectionSource) {
     }
     if (!refs.length) return;
 
-    for (const ref of refs) {
-      wrapOneStrippedRef(root, ref, sectionSource);
+    // Whole-note mode (PDF export): a ref that has a `[^N]:` definition
+    // renders as a real sup, so searching for it as stripped text could
+    // only ever hit a coincidental match elsewhere; and each ref is looked
+    // for after the previous one, never in an earlier paragraph.
+    let todo = refs;
+    if (opts?.skipDefined) {
+      const defined = new Set();
+      const defRe = /^\[\^([^\]\s]+)\]:/gm;
+      let d;
+      while ((d = defRe.exec(sectionSource))) defined.add(d[1]);
+      todo = refs.filter((r) => !defined.has(r.label));
+    }
+    let after = null;
+    for (const ref of todo) {
+      const sup = wrapOneStrippedRef(root, ref, sectionSource, opts?.inOrder ? after : null);
+      if (sup) after = sup;
     }
   } catch (e) {
     // Never let a wrap error break the rendered page.
@@ -701,7 +745,7 @@ function wrapStrippedFootnoteRefsFromSource(root, sectionSource) {
   }
 }
 
-function wrapOneStrippedRef(root, ref, sectionSource) {
+function wrapOneStrippedRef(root, ref, sectionSource, after) {
   // Build a prefix from the ~30 source chars before `[^N]`. Strip the
   // markdown that becomes its own DOM element in the rendered output:
   //   - whole inline-code spans `…`     (Obsidian wraps in <code>, which
@@ -742,6 +786,11 @@ function wrapOneStrippedRef(root, ref, sectionSource) {
       acceptNode(node) {
         if (!node.nodeValue) return NodeFilter.FILTER_REJECT;
         if (node.parentElement?.closest(skipParentSelector)) {
+          return NodeFilter.FILTER_REJECT;
+        }
+        // In-order mode: only text that follows the previous wrap
+        // (4 = Node.DOCUMENT_POSITION_FOLLOWING).
+        if (after && !(after.compareDocumentPosition(node) & 4)) {
           return NodeFilter.FILTER_REJECT;
         }
         return NodeFilter.FILTER_ACCEPT;
@@ -788,7 +837,7 @@ function wrapOneStrippedRef(root, ref, sectionSource) {
   sup.textContent = ref.label;
   sup.setAttribute("aria-label", tt("Sidenote") + " " + ref.label);
   labelNode.parentNode.replaceChild(sup, labelNode);
-  return true;
+  return sup;   // truthy, and the anchor for the next in-order search
 }
 
 function wrapLiteralFootnoteRefsAsSup(root) {
