@@ -1,4 +1,4 @@
-/* Tufte Suite 1.4.0 - GENERATED 2026-08-14 by build-tufte-suite.js.
+/* Tufte Suite 1.4.1 - GENERATED 2026-08-14 by build-tufte-suite.js.
    One suite-level block (the settings tab bar), then a concatenation of
    the standalone plugins' styles.css in load order:
    tufte-backlinks, tufte-figures, tufte-sidenotes, tufte-roam-sidebar, tufte-explorer.
@@ -1311,7 +1311,7 @@ body.tufte-roam-sidebar-mode .workspace .mod-root .workspace-tabs.mod-stacked .w
   align-items: center;
 }
 
-/* ═══════════ tufte-explorer 1.0.0 styles.css ═══════════ */
+/* ═══════════ tufte-explorer 1.0.1 styles.css ═══════════ */
 
 /* ============================================================================
    Explorer Pins and Icons — pinned rows, the gap after them, row icons, and
@@ -1417,6 +1417,18 @@ body {
 .tufte-explorer-picker [data-color="blue"] { color: var(--tufte-explorer-blue); }
 .tufte-explorer-icon[data-color="purple"],
 .tufte-explorer-picker [data-color="purple"] { color: var(--tufte-explorer-purple); }
+
+/* Never two marks on a row. Iconize and File Explorer++ draw into the same
+   rows, and their elements stay until the window is reloaded, even after
+   either plugin is turned off. Where this module draws an icon or pins a row,
+   theirs is hidden; a row whose icon could not be imported keeps its Iconize
+   icon. */
+.nav-files-container .tree-item-self:has(> .tufte-explorer-icon) > .iconize-icon {
+  display: none;
+}
+.nav-files-container .tree-item.tufte-explorer-pinned > .tree-item-self > .file-explorer-plus.pin-icon {
+  display: none;
+}
 
 /* ---- the icon picker: flat, hairlines only -------------------------------- */
 

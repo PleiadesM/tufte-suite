@@ -1487,5 +1487,240 @@ module.exports = async function t14() {
     cases += 1;
   }
 
+  // ---- B21: an import names the source plugins still enabled -------------
+  {
+    const HINT_ICO = "Iconize is still enabled. Turn it off, then reload Obsidian.";
+    const HINT_FEP = "File Explorer++ is still enabled. Turn off its pinning, or the plugin, then reload Obsidian.";
+    const FEP_ID = "file-explorer-plus";
+    const ICO_ID = "obsidian-icon-folder";
+    const seeded = (enabled) =>
+      loadExplorer({
+        seed(env) {
+          env.adapter.__seed(FEP_DATA, JSON.stringify({ pinFilters: { paths: [{ pattern: "a.md", patternType: "STRICT" }] } }));
+          env.adapter.__seed(ICONIZE_DATA, JSON.stringify({ "b.md": "LiHome" }));
+          for (const id of enabled) env.app.plugins.enabledPlugins.add(id);
+        }
+      });
+    const IMPORT_LINES = ["Pins imported: 1", "Icons imported: 1"];
+    const lastNotice = (env) => env.registries.notices[env.registries.notices.length - 1].message;
+
+    // both enabled: import lines, then Iconize, then File Explorer++
+    {
+      const { env, plugin } = await seeded([FEP_ID, ICO_ID]);
+      await env.settle();
+      const r = await plugin.runImport();
+      eq(lastNotice(env), IMPORT_LINES.concat([HINT_ICO, HINT_FEP]).join("\n"), "both enabled → the Notice names both, Iconize first");
+      deepEq(r.hints, [HINT_ICO, HINT_FEP], "…and returns them as hints");
+      deepEq(r.lines, IMPORT_LINES, "…apart from the import's own lines");
+      deepEq(plugin.lastImport, IMPORT_LINES, "lastImport keeps the import's lines only");
+    }
+    // one or the other, or neither
+    {
+      const { env, plugin } = await seeded([ICO_ID]);
+      await env.settle();
+      const r = await plugin.runImport();
+      deepEq(r.hints, [HINT_ICO], "only Iconize enabled → only its sentence");
+      eq(lastNotice(env), IMPORT_LINES.concat([HINT_ICO]).join("\n"), "…in the Notice");
+    }
+    {
+      const { env, plugin } = await seeded([FEP_ID]);
+      await env.settle();
+      const r = await plugin.runImport();
+      deepEq(r.hints, [HINT_FEP], "only File Explorer++ enabled → only its sentence");
+      eq(lastNotice(env), IMPORT_LINES.concat([HINT_FEP]).join("\n"), "…in the Notice");
+    }
+    {
+      const { env, plugin } = await seeded(["some-other-plugin"]);
+      await env.settle();
+      const r = await plugin.runImport();
+      deepEq(r.hints, [], "neither enabled → no hint");
+      eq(lastNotice(env), IMPORT_LINES.join("\n"), "…and the Notice is the import's lines alone");
+    }
+    // Nothing to import: a sentence only when the module already holds the matching mark
+    {
+      const { env, plugin } = await loadExplorer({
+        seed(env) {
+          env.app.plugins.enabledPlugins.add(ICO_ID);
+        }
+      });
+      const r = await plugin.runImport();
+      eq(lastNotice(env), "Nothing to import", "Nothing to import, Iconize enabled, no icon held → no hint");
+      deepEq(r.hints, [], "…and none returned");
+    }
+    {
+      const { env, plugin } = await loadExplorer({
+        data: { pins: { "a.md": true }, icons: { "b.md": { icon: "lucide-home", color: "" } } },
+        seed(env) {
+          env.app.plugins.enabledPlugins.add(ICO_ID);
+          env.app.plugins.enabledPlugins.add(FEP_ID);
+        }
+      });
+      await env.settle();
+      const r = await plugin.runImport();
+      eq(lastNotice(env), ["Nothing to import", HINT_ICO, HINT_FEP].join("\n"), "Nothing to import, marks already held → the hints still follow");
+      deepEq(r.hints, [HINT_ICO, HINT_FEP], "…and are returned");
+    }
+    // the settings tab: current hints, computed at each render
+    {
+      const { env, plugin } = await loadExplorer({
+        data: { pins: { "a.md": true } },
+        seed(env) {
+          env.app.plugins.enabledPlugins.add(FEP_ID);
+        }
+      });
+      await env.settle();
+      const tab = env.registries.settingTabs[0];
+      const result = () => tab.containerEl.querySelector(".tufte-explorer-import-result");
+      const shown = () => Array.from(result().children).map((d) => d.textContent);
+      tab.display();
+      deepEq(shown(), [HINT_FEP], "no import yet, a pin held, File Explorer++ enabled → the tab shows the hint");
+      env.app.plugins.enabledPlugins.delete(FEP_ID);
+      tab.display();
+      eq(result().childNodes.length, 0, "the plugin turned off → the result element is empty again");
+      eq(result().textContent, "", "…with no text at all");
+      env.app.plugins.enabledPlugins.add(ICO_ID);
+      env.app.plugins.enabledPlugins.add(FEP_ID);
+      plugin.icons["b.md"] = { icon: "lucide-home", color: "" };
+      plugin.lastImport = IMPORT_LINES.slice();
+      tab.display();
+      deepEq(shown(), IMPORT_LINES.concat([HINT_ICO, HINT_FEP]), "with lastImport: import lines first, hints after");
+      eq(plugin.lastImport.length, 2, "…and rendering never adds the hints to lastImport");
+    }
+    // the conditions, probed directly
+    {
+      const probe = async (o) => {
+        const { env, plugin } = await loadExplorer({
+          data: { pins: o.pins || {}, icons: o.icons || {} },
+          seed(env) {
+            for (const id of o.enabled || []) env.app.plugins.enabledPlugins.add(id);
+            if (o.has) env.app.plugins.enabledPlugins = { has: o.has };
+            if ("fep" in o) env.app.plugins.plugins[FEP_ID] = o.fep;
+          }
+        });
+        await env.settle();
+        return plugin.foreignStillOn();
+      };
+      const PIN = { "a.md": true };
+      const ICON = { "b.md": { icon: "lucide-home", color: "" } };
+      deepEq(await probe({ enabled: [ICO_ID] }), [], "Iconize enabled, no icon held → no sentence");
+      deepEq(await probe({ enabled: [ICO_ID], icons: ICON }), [HINT_ICO], "Iconize enabled, an icon held → its sentence");
+      deepEq(await probe({ enabled: [FEP_ID] }), [], "File Explorer++ enabled, no pin held → no sentence");
+      deepEq(await probe({ enabled: [FEP_ID], pins: PIN }), [HINT_FEP], "a pin held, no File Explorer++ instance → its sentence");
+      deepEq(
+        await probe({ enabled: [FEP_ID], pins: PIN, fep: { settings: { pinFilters: { active: false } } } }),
+        [],
+        "File Explorer++ pinning off (pinFilters.active === false) → no sentence"
+      );
+      deepEq(
+        await probe({ enabled: [FEP_ID], pins: PIN, fep: { settings: { pinFilters: { active: true } } } }),
+        [HINT_FEP],
+        "pinFilters.active === true → its sentence"
+      );
+      deepEq(await probe({ enabled: [FEP_ID], pins: PIN, fep: {} }), [HINT_FEP], "settings missing → its sentence");
+      deepEq(
+        await probe({ enabled: [FEP_ID], pins: PIN, fep: { settings: { pinFilters: "off" } } }),
+        [HINT_FEP],
+        "pinFilters a string → its sentence"
+      );
+      deepEq(
+        await probe({ enabled: [FEP_ID], pins: PIN, fep: { settings: { pinFilters: { active: "false" } } } }),
+        [HINT_FEP],
+        "active the string \"false\" → its sentence"
+      );
+      // Only an explicit `false` counts as off: a missing, null or zero switch is unknown.
+      for (const pf of [{}, { paths: [] }, { active: null }, { active: 0 }, { active: "" }]) {
+        deepEq(
+          await probe({ enabled: [FEP_ID], pins: PIN, fep: { settings: { pinFilters: pf } } }),
+          [HINT_FEP],
+          "pinFilters " + JSON.stringify(pf) + " (no explicit false) → its sentence"
+        );
+      }
+      const throwing = {};
+      Object.defineProperty(throwing, "settings", { get() { throw new Error("boom"); } });
+      deepEq(
+        await probe({ enabled: [ICO_ID, FEP_ID], pins: PIN, icons: ICON, fep: throwing }),
+        [HINT_ICO, HINT_FEP],
+        "a settings getter that throws → File Explorer++ sentence shown, Iconize sentence kept"
+      );
+      deepEq(
+        await probe({ has: () => "yes", pins: PIN, icons: ICON }),
+        [],
+        "has() returning \"yes\" → no sentence"
+      );
+    }
+    // the aborted import returns hints: [] like every other outcome
+    {
+      let release;
+      const gate = new Promise((res) => (release = res));
+      const { env, plugin } = await loadExplorer({
+        data: { pins: { "a.md": true }, icons: { "b.md": { icon: "lucide-home", color: "" } } },
+        seed(env) {
+          env.app.plugins.enabledPlugins.add(ICO_ID);
+          env.app.plugins.enabledPlugins.add(FEP_ID);
+          env.adapter.__seed(ICONIZE_DATA, JSON.stringify({ "b.md": "LiHome" }));
+          const read = env.adapter.read;
+          env.adapter.read = async (p) => {
+            if (p === ICONIZE_DATA) await gate;
+            return read(p);
+          };
+        }
+      });
+      await env.settle();
+      const notices = env.registries.notices.length;
+      const pending = plugin.runImport();
+      await env.settle();
+      plugin.unload();
+      release();
+      const r = await pending;
+      ok(r.aborted, "an import stopped by unload reports it");
+      deepEq(r.hints, [], "…with hints: []");
+      eq(env.registries.notices.length, notices, "…and shows no Notice");
+    }
+    cases += 1;
+  }
+
+  // ---- C8: a missing or hostile plugin registry yields no hint ------------
+  {
+    const variants = [
+      ["app.plugins undefined", (env) => { env.app.plugins = undefined; }],
+      ["enabledPlugins undefined", (env) => { env.app.plugins.enabledPlugins = undefined; }],
+      ["enabledPlugins.has throws", (env) => {
+        env.app.plugins.enabledPlugins = { has() { throw new Error("boom"); } };
+      }]
+    ];
+    for (const [label, spoil] of variants) {
+      const { env, plugin } = await loadExplorer({
+        seed(env) {
+          env.adapter.__seed(FEP_DATA, JSON.stringify({ pinFilters: { paths: [{ pattern: "a.md", patternType: "STRICT" }] } }));
+        }
+      });
+      await env.settle();
+      spoil(env);
+      let r = null;
+      let threw = null;
+      try {
+        r = await plugin.runImport();
+      } catch (e) {
+        threw = e;
+      }
+      eq(threw, null, label + " → runImport does not throw");
+      deepEq(r && r.hints, [], label + " → no hint");
+      eq(plugin.pins["a.md"], true, label + " → the import still completes");
+      eq(
+        env.registries.notices[env.registries.notices.length - 1].message,
+        "Pins imported: 1\nIcons imported: 0",
+        label + " → the Notice is the import's lines alone"
+      );
+      const tab = env.registries.settingTabs[0];
+      tab.display();
+      deepEq(
+        Array.from(tab.containerEl.querySelectorAll(".tufte-explorer-import-result > div")).map((d) => d.textContent),
+        ["Pins imported: 1", "Icons imported: 0"],
+        label + " → the settings tab shows the import lines alone"
+      );
+    }
+    cases += 1;
+  }
+
   return cases + " cases";
 };

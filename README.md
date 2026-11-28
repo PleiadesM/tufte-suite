@@ -33,6 +33,18 @@ Manual install still works: download `main.js`, `manifest.json`, and `styles.css
 
 Nothing else is required. On first load the Suite imports each standalone plugin's settings and copies your existing image-quilt store into its own folder, reading the old folders without writing to them, so uninstalling the four is safe afterwards. Command IDs are unchanged (`tufte-figures:insert-figure` and friends), so hotkeys you had bound keep working.
 
+### Coming from File Explorer++ and Iconize
+
+Explorer Pins and Icons can copy the pins of File Explorer++ and the icons of Iconize, so the two plugins can be retired without setting everything up again.
+
+1. In **Settings → Tufte Suite**, under **Explorer Pins and Icons**, find **Import from File Explorer++ and Iconize** and click **Import**. The result lists how many pins and icons were imported.
+2. Turn off Iconize. In File Explorer++, turn off its pinning, or the whole plugin.
+3. Reload Obsidian. Both plugins leave their icons and pin glyphs in the file explorer after they are turned off, until the window is reloaded.
+
+The import only reads: it changes neither plugin's settings nor its data. It takes the pins that File Explorer++ defines by exact path, and the icons that are emoji or exist in Obsidian's built-in icon set; an icon from another icon pack cannot be imported and is listed in the result. The Suite has no hide filters, so if you use File Explorer++ to hide files, keep it and turn off only its pinning.
+
+Until the three steps are done, the module hides the other plugin's icon or pin glyph on any row where it draws its own, so no row shows two marks, and both the import's result and the module's settings say which of the two plugins is still on. The right-click menu, however, shows each plugin's own items, some with the same wording (for example "Remove icon"), which is one more reason to finish the steps.
+
 ## Requirements
 
 - Obsidian 1.4.0 or newer.
@@ -72,6 +84,9 @@ Built alongside the [Tufte for Obsidian](https://github.com/PleiadesM/TufteObsid
 
 ## Changelog
 
+- **1.4.1** (2026-11-28)
+  - No double icons or pins beside File Explorer++ and Iconize
+  - The import says which of the two is still on
 - **1.4.0** (2026-11-28)
   - Add Roam Research Sidebar Mode, off by default
   - Add Explorer Pins and Icons, on by default

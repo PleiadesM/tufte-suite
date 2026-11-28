@@ -1,7 +1,7 @@
 {
   "id": "tufte-suite",
   "name": "Tufte Suite",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "minAppVersion": "1.4.0",
   "description": "Six Tufte modules - Sidenotes, Figures, Inline, Backlinks, Roam Research Sidebar Mode, and Explorer Pins and Icons - bundled as a single plugin with per-module toggles. Disable the standalone plugins while this is enabled.",
   "author": "Daocheng Lin",

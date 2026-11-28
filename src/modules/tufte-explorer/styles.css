@@ -103,6 +103,18 @@ body {
 .tufte-explorer-icon[data-color="purple"],
 .tufte-explorer-picker [data-color="purple"] { color: var(--tufte-explorer-purple); }
 
+/* Never two marks on a row. Iconize and File Explorer++ draw into the same
+   rows, and their elements stay until the window is reloaded, even after
+   either plugin is turned off. Where this module draws an icon or pins a row,
+   theirs is hidden; a row whose icon could not be imported keeps its Iconize
+   icon. */
+.nav-files-container .tree-item-self:has(> .tufte-explorer-icon) > .iconize-icon {
+  display: none;
+}
+.nav-files-container .tree-item.tufte-explorer-pinned > .tree-item-self > .file-explorer-plus.pin-icon {
+  display: none;
+}
+
 /* ---- the icon picker: flat, hairlines only -------------------------------- */
 
 .tufte-explorer-picker {

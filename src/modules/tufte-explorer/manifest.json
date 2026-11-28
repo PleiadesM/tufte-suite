@@ -1,7 +1,7 @@
 {
   "id": "tufte-explorer",
   "name": "Explorer Pins and Icons",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "minAppVersion": "1.4.0",
   "description": "Pin files and folders to the top of their folder in the file explorer, set larger, and give any item an icon in a color of your choice.",
   "author": "Daocheng Lin",
