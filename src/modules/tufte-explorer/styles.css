@@ -1,0 +1,235 @@
+/* ============================================================================
+   Explorer Pins and Icons — pinned rows, the gap after them, row icons, and
+   the icon picker. The gap follows Tufte CSS, a pinned title the app's own
+   dialog title; the inks are the Tufte theme's own tokens, with fallbacks
+   so that other themes work.
+   ============================================================================ */
+
+body {
+  /* A pinned row's title is set as a dialog's title (Obsidian's .modal-title): the
+     interface face, upright, at the medium interface size and the semibold weight.
+     In the Tufte theme that is Gill Sans SemiBold at 16px beside the 14px rows.
+     To try the theme's third-level heading instead, set the size to
+     calc(var(--nav-item-size) * 17 / 14), the font to var(--h3-font), the style to
+     var(--h3-style) and the weight to var(--h3-weight). */
+  --tufte-explorer-pin-size: var(--font-ui-medium, 16px);
+  --tufte-explorer-pin-font: var(--font-interface, inherit);
+  --tufte-explorer-pin-style: normal;
+  --tufte-explorer-pin-weight: var(--font-semibold, 600);
+  /* The dialog title's ink, for folders as for files: a pinned folder is not muted. */
+  --tufte-explorer-pin-color: var(--text-normal);
+  /* White space, no rule: one em of an ordinary row (Tufte CSS h2/h3 margin-bottom 1.4rem). */
+  --tufte-explorer-pin-gap: var(--nav-item-size, 14px);
+  --tufte-explorer-icon-size: 1.1em;
+  --tufte-explorer-icon-stroke: 1.5px;
+  --tufte-explorer-icon-gap: 0.45em;
+
+  /* The seven named inks: the theme's accent and its Gruvbox code inks
+     (light values as fallbacks). */
+  --tufte-explorer-accent: var(--tufte-accent, var(--text-accent));
+  --tufte-explorer-orange: var(--tufte-code-orange, #af3a03);
+  --tufte-explorer-yellow: var(--tufte-code-yellow, #b57614);
+  --tufte-explorer-green: var(--tufte-code-green, #79740e);
+  --tufte-explorer-aqua: var(--tufte-code-aqua, #427b58);
+  --tufte-explorer-blue: var(--tufte-code-blue, #076678);
+  --tufte-explorer-purple: var(--tufte-code-purple, #8f3f71);
+}
+
+/* Dark fallbacks: Gruvbox's bright set. In the Tufte theme the tokens
+   themselves already carry these values. */
+.theme-dark {
+  --tufte-explorer-orange: var(--tufte-code-orange, #fe8019);
+  --tufte-explorer-yellow: var(--tufte-code-yellow, #fabd2f);
+  --tufte-explorer-green: var(--tufte-code-green, #b8bb26);
+  --tufte-explorer-aqua: var(--tufte-code-aqua, #8ec07c);
+  --tufte-explorer-blue: var(--tufte-code-blue, #83a598);
+  --tufte-explorer-purple: var(--tufte-code-purple, #d3869b);
+}
+
+/* ---- pinned rows ---------------------------------------------------------- */
+
+.nav-files-container .tree-item.tufte-explorer-pinned > .tree-item-self {
+  font-size: var(--tufte-explorer-pin-size);
+  --nav-item-color: var(--tufte-explorer-pin-color);
+  --nav-item-weight: var(--tufte-explorer-pin-weight);
+  --nav-item-weight-hover: var(--tufte-explorer-pin-weight);
+  --nav-item-weight-active: var(--tufte-explorer-pin-weight);
+}
+
+/* Face and style reach the title only: the row's icon and its file-type tag keep their own. */
+.nav-files-container .tree-item.tufte-explorer-pinned > .tree-item-self > .tree-item-inner {
+  font-family: var(--tufte-explorer-pin-font);
+  font-style: var(--tufte-explorer-pin-style);
+}
+
+.nav-files-container .tree-item.tufte-explorer-pin-last {
+  margin-bottom: var(--tufte-explorer-pin-gap);
+}
+
+/* ---- row icons ------------------------------------------------------------ */
+
+.tufte-explorer-icon {
+  display: flex;
+  align-self: center;
+  flex: 0 0 auto;
+  line-height: 1;
+  margin-inline-end: var(--tufte-explorer-icon-gap);
+  color: inherit;
+}
+
+.tufte-explorer-icon svg {
+  width: var(--tufte-explorer-icon-size);
+  height: var(--tufte-explorer-icon-size);
+  stroke-width: var(--tufte-explorer-icon-stroke);
+}
+
+.tufte-explorer-icon.is-emoji {
+  font-size: var(--tufte-explorer-icon-size);
+}
+
+/* Colour reaches the icon only, never the title text. */
+.tufte-explorer-icon[data-color="accent"],
+.tufte-explorer-picker [data-color="accent"] { color: var(--tufte-explorer-accent); }
+.tufte-explorer-icon[data-color="orange"],
+.tufte-explorer-picker [data-color="orange"] { color: var(--tufte-explorer-orange); }
+.tufte-explorer-icon[data-color="yellow"],
+.tufte-explorer-picker [data-color="yellow"] { color: var(--tufte-explorer-yellow); }
+.tufte-explorer-icon[data-color="green"],
+.tufte-explorer-picker [data-color="green"] { color: var(--tufte-explorer-green); }
+.tufte-explorer-icon[data-color="aqua"],
+.tufte-explorer-picker [data-color="aqua"] { color: var(--tufte-explorer-aqua); }
+.tufte-explorer-icon[data-color="blue"],
+.tufte-explorer-picker [data-color="blue"] { color: var(--tufte-explorer-blue); }
+.tufte-explorer-icon[data-color="purple"],
+.tufte-explorer-picker [data-color="purple"] { color: var(--tufte-explorer-purple); }
+
+/* ---- the icon picker: flat, hairlines only -------------------------------- */
+
+.tufte-explorer-picker {
+  width: min(32rem, calc(100vw - 2rem));
+}
+
+.tufte-explorer-picker .tufte-explorer-search {
+  width: 100%;
+  margin-bottom: 0.75em;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.tufte-explorer-picker .tufte-explorer-colors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4em;
+  margin-bottom: 0.75em;
+}
+
+.tufte-explorer-picker .tufte-explorer-colors-label {
+  margin-inline-end: 0.35em;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small, 13px);
+}
+
+/* Swatches: small squares filled with their own ink; the selected one
+   carries a hairline ring. "Default" is the row's ink. */
+.tufte-explorer-picker .tufte-explorer-swatch {
+  width: 18px;
+  height: 18px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: currentColor;
+  cursor: pointer;
+  outline: 1px solid transparent;
+  outline-offset: 2px;
+}
+
+.tufte-explorer-picker .tufte-explorer-swatch.is-default {
+  color: var(--nav-item-color, var(--text-muted));
+}
+
+.tufte-explorer-picker .tufte-explorer-swatch:hover,
+.tufte-explorer-picker .tufte-explorer-swatch:focus-visible {
+  outline-color: var(--tufte-rule, var(--background-modifier-border));
+}
+
+.tufte-explorer-picker .tufte-explorer-swatch.is-selected {
+  outline-color: var(--text-normal);
+}
+
+/* The custom colour well: same square, the browser's own chip inside. */
+.tufte-explorer-picker input.tufte-explorer-custom {
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.tufte-explorer-picker input.tufte-explorer-custom::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.tufte-explorer-picker input.tufte-explorer-custom::-webkit-color-swatch {
+  border: 1px solid var(--tufte-rule, var(--background-modifier-border));
+  border-radius: 0;
+}
+
+.tufte-explorer-picker .tufte-explorer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
+  gap: 2px;
+  max-height: min(50vh, 22rem);
+  overflow-y: auto;
+}
+
+.tufte-explorer-picker .tufte-explorer-grid:not([data-color]) {
+  color: var(--text-normal);
+}
+
+.tufte-explorer-picker .tufte-explorer-tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+}
+
+.tufte-explorer-picker .tufte-explorer-tile svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: var(--tufte-explorer-icon-stroke);
+}
+
+.tufte-explorer-picker .tufte-explorer-tile.is-emoji {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.tufte-explorer-picker .tufte-explorer-tile:hover,
+.tufte-explorer-picker .tufte-explorer-tile:focus-visible {
+  background: transparent;
+  outline-color: var(--tufte-rule, var(--background-modifier-border));
+}
+
+.tufte-explorer-picker .tufte-explorer-picker-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.75em;
+}
+
+.tufte-explorer-picker .tufte-explorer-picker-footer button {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.tufte-explorer-import-result:empty {
+  display: none;
+}

@@ -8,7 +8,9 @@ const EXPECTED_IDS = [
   "tufte-backlinks",
   "tufte-figures",
   "tufte-inline",
-  "tufte-sidenotes"
+  "tufte-sidenotes",
+  // Suite-era, on by default (Roam Research Sidebar Mode is off by default).
+  "tufte-explorer"
 ];
 
 const EXPECTED_COMMANDS = [
@@ -22,13 +24,15 @@ const EXPECTED_COMMANDS = [
   "tufte-inline:wrap-dropcap",
   "tufte-sidenotes:insert-sidenote",
   "tufte-sidenotes:insert-marginnote",
-  "tufte-sidenotes:insert-epigraph"
+  "tufte-sidenotes:insert-epigraph",
+  "tufte-explorer:toggle-pin",
+  "tufte-explorer:set-icon"
 ];
 
 // The golden command names, measured from the ORIGINALS in their own envs.
 async function goldenCommandNames() {
   const names = new Map();
-  for (const key of ["figures", "inline", "sidenotes"]) {
+  for (const key of ["figures", "inline", "sidenotes", "explorer"]) {
     const { env } = await loadOriginal(key);
     for (const [id, rec] of env.registries.commands) names.set(id, rec.name);
   }
@@ -41,7 +45,7 @@ async function runVariant(addChildAutoloads, golden) {
   const r = env.registries;
 
   ok(Array.isArray(plugin.loadedSubs), label + ": plugin.loadedSubs must be an array");
-  eq(plugin.loadedSubs.length, 4, label + ": four submodules must load");
+  eq(plugin.loadedSubs.length, 5, label + ": five submodules must load (roam is off by default)");
   deepEq(
     plugin.loadedSubs.map((s) => s.manifest.id),
     EXPECTED_IDS,
@@ -62,7 +66,7 @@ async function runVariant(addChildAutoloads, golden) {
 
   const ids = [...r.commands.keys()].sort();
   deepEq(ids, EXPECTED_COMMANDS.slice().sort(), label + ": exact command id set");
-  eq(r.commands.size, 11, label + ": command count");
+  eq(r.commands.size, 13, label + ": command count");
 
   for (const id of EXPECTED_COMMANDS) {
     eq(
@@ -75,18 +79,19 @@ async function runVariant(addChildAutoloads, golden) {
   eq(r.settingTabs.length, 1, label + ": exactly one setting tab (the suite's own)");
   eq(
     plugin.settingSections.length,
-    1,
-    label + ": exactly one captured sub-plugin settings section"
+    2,
+    label + ": exactly two captured sub-plugin settings sections"
   );
-  eq(plugin.settingSections[0].def.key, "figures", label + ": that section is figures");
+  eq(plugin.settingSections[0].def.key, "figures", label + ": the first section is figures");
+  eq(plugin.settingSections[1].def.key, "explorer", label + ": the second section is explorer");
 
   return { env, plugin };
 }
 
 module.exports = async function t1() {
   const golden = await goldenCommandNames();
-  // Sanity: the golden map must actually carry the 11 names.
-  eq(golden.size, 11, "golden command map size");
+  // Sanity: the golden map must actually carry the 13 names.
+  eq(golden.size, 13, "golden command map size");
   await runVariant(true, golden);
   await runVariant(false, golden);
   deepEq(EXPECTED_ORDER, EXPECTED_ORDER, "module order constant");

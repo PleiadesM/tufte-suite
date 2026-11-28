@@ -10,7 +10,7 @@
  *   { "<exact English literal>": { "<locale>": "<translation>", ... }, ... }
  *
  * This script rewrites the generated TUFTE_L10N block in each owning file —
- * the three standalone module main.js files and the Suite runtime inside
+ * the string-bearing module main.js files and the Suite runtime inside
  * build-tufte-suite.js — between the markers
  *
  *   // TUFTE-L10N:BEGIN <name>
@@ -48,6 +48,8 @@ const TARGETS = [
   { name: "figures", file: path.join(moduleDir("tufte-figures"), "main.js") },
   { name: "sidenotes", file: path.join(moduleDir("tufte-sidenotes"), "main.js") },
   { name: "inline", file: path.join(moduleDir("tufte-inline"), "main.js") },
+  { name: "roam", file: path.join(moduleDir("tufte-roam-sidebar"), "main.js") },
+  { name: "explorer", file: path.join(moduleDir("tufte-explorer"), "main.js") },
   // The Suite runtime is held INSIDE a template literal in the generator, so
   // its block's backslashes must be doubled — otherwise the literal decodes
   // JSON escapes like \" while emitting main.js and corrupts the output.

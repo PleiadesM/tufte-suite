@@ -1,11 +1,13 @@
 # Translating the Tufte Suite
 
-The single source of truth for every user-visible string is the four
+The single source of truth for every user-visible string is the
 `strings-*.json` files in this folder:
 
 - `strings-figures.json` — the Tufte Figures module (commands, modal, settings, notices)
 - `strings-sidenotes.json` — the Tufte Sidenotes commands
 - `strings-inline.json` — the Tufte Inline commands
+- `strings-roam.json` — Roam Research Sidebar Mode (its command and settings)
+- `strings-explorer.json` — Explorer Pins and Icons (its menu items, commands, icon picker and settings)
 - `strings-suite.json` — the Suite settings tab, Typefaces section and companion-script catalog
 
 Each entry maps the **exact English literal** (the key — English is never
@@ -30,7 +32,8 @@ first, then base language, then English.
    typographic vocabulary (the words its printers and type designers use
    for serif/sans, weight, cut, face).
 2. **Never translate:** product names (Tufte, Tufte Suite, Obsidian,
-   et-book, Cabin, Style Settings, Bases), font family names (Gill Sans,
+   Roam Research, et-book, Cabin, Style Settings, Bases, File Explorer++, Iconize,
+   Lucide), font family names (Gill Sans,
    Songti SC, Hiragino Mincho ProN, Noto Serif JP, PT Serif, Amiri, …),
    file names (`data.json`), CSS tokens, and the inline marker syntax
    (`^^…^^`, `&&…&&`, `@@…@@`).

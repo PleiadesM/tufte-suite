@@ -12,7 +12,9 @@ const IDS = {
   backlinks: "tufte-backlinks",
   figures: "tufte-figures",
   inline: "tufte-inline",
-  sidenotes: "tufte-sidenotes"
+  sidenotes: "tufte-sidenotes",
+  roam: "tufte-roam-sidebar",
+  explorer: "tufte-explorer"
 };
 const MODULE_ROOTS = [
   path.join(SUITE_ROOT, "src", "modules"),
@@ -23,7 +25,7 @@ const MODULE_ROOT = MODULE_ROOTS.find((dir) =>
 );
 if (!MODULE_ROOT) {
   throw new Error(
-    "harness: could not find the four module sources under any of:\n  " +
+    "harness: could not find the module sources under any of:\n  " +
       MODULE_ROOTS.join("\n  ")
   );
 }

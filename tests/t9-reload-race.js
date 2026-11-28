@@ -47,12 +47,12 @@ module.exports = async function t9() {
   await Promise.all([c1, c2]);
   await env.settle();
 
-  deepEq(subIds(plugin), ["tufte-backlinks", "tufte-sidenotes"], "one instance per enabled module");
+  deepEq(subIds(plugin), ["tufte-backlinks", "tufte-sidenotes", "tufte-explorer"], "one instance per enabled module");
   eq(plugin._children.length, plugin.loadedSubs.length, "no orphan children");
   deepEq(procOwners(env), ["tufte-sidenotes"], "processors match enabled modules");
   eq(r.domListeners.length, 2, "only sidenotes' two document listeners remain");
   eq(r.editorExtensions.length, 0, "inline's editor extension gone");
-  eq(plugin.settingSections.length, 0, "figures settings section gone");
+  eq(plugin.settingSections.length, 1, "figures settings section gone (explorer's remains)");
   const persisted = JSON.parse(env.adapter.__text(SUITE_DATA)).__modules;
   eq(persisted.figures, false, "figures=false persisted");
   eq(persisted.inline, false, "inline=false persisted");
@@ -66,7 +66,7 @@ module.exports = async function t9() {
 
   deepEq(
     subIds(plugin),
-    ["tufte-backlinks", "tufte-figures", "tufte-inline", "tufte-sidenotes"],
+    ["tufte-backlinks", "tufte-figures", "tufte-inline", "tufte-sidenotes", "tufte-explorer"],
     "canonical order restored, one instance each"
   );
   deepEq(
@@ -74,9 +74,9 @@ module.exports = async function t9() {
     ["tufte-figures", "tufte-inline", "tufte-sidenotes"],
     "canonical processor order restored"
   );
-  eq(r.commands.size, 11, "all commands back exactly once");
+  eq(r.commands.size, 13, "all commands back exactly once");
   eq(r.editorExtensions.length, 1, "exactly one editor extension");
-  eq(plugin.settingSections.length, 1, "exactly one figures settings section");
+  eq(plugin.settingSections.length, 2, "exactly one figures settings section (plus explorer's)");
   eq(r.domListeners.length, 6, "document listener count back to baseline");
 
   // ---- phase 3: same module flipped off+on with no gap ----
@@ -88,10 +88,10 @@ module.exports = async function t9() {
 
   deepEq(
     subIds(plugin),
-    ["tufte-backlinks", "tufte-figures", "tufte-inline", "tufte-sidenotes"],
+    ["tufte-backlinks", "tufte-figures", "tufte-inline", "tufte-sidenotes", "tufte-explorer"],
     "rapid off/on of one module lands enabled, single instance"
   );
-  eq(r.commands.size, 11, "command count stable after rapid flip");
+  eq(r.commands.size, 13, "command count stable after rapid flip");
   eq(
     JSON.parse(env.adapter.__text(SUITE_DATA)).__modules.figures,
     true,

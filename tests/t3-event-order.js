@@ -1,12 +1,13 @@
 "use strict";
 
-// The suite's registration ORDER must equal the concatenation of the four
-// originals' own registration order, in the canonical load order.
+// The suite's registration ORDER must equal the concatenation of the
+// originals' own registration order, in the canonical load order (the four,
+// then Explorer Pins and Icons; Roam Research Sidebar Mode is off by default).
 
 const { loadSuite, loadOriginal, assert } = require("./harness");
 const { ok, eq, deepEq } = assert;
 
-const ORDER = ["backlinks", "figures", "inline", "sidenotes"];
+const ORDER = ["backlinks", "figures", "inline", "sidenotes", "explorer"];
 
 function domSeq(env) {
   return env.registries.domListeners.map(

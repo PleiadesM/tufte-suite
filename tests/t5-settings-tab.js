@@ -1,12 +1,23 @@
 "use strict";
 
-// The suite's single settings tab must offer the four module toggles and must
+// The suite's single settings tab must offer the module toggles — the four
+// former standalone plugins, on by default, then Roam Research Sidebar Mode,
+// off by default, then Explorer Pins and Icons, on by default — and must
 // render the figures section exactly as the standalone FigureSettingTab does.
 
 const { loadSuite, loadOriginal, assert } = require("./harness");
 const { ok, eq, deepEq, htmlEq } = assert;
 
-const MODULE_NAMES = ["Tufte Backlinks", "Tufte Figures", "Tufte Inline", "Tufte Sidenotes"];
+const MODULE_NAMES = [
+  "Tufte Backlinks",
+  "Tufte Figures",
+  "Tufte Inline",
+  "Tufte Sidenotes",
+  "Roam Research Sidebar Mode",
+  "Explorer Pins and Icons"
+];
+// The one module that ships switched off (it changes how the workspace behaves).
+const OFF_BY_DEFAULT = ["Roam Research Sidebar Mode"];
 const FIG_DATA = ".obsidian/plugins/tufte-figures/data.json";
 const SUITE_DATA = ".obsidian/plugins/tufte-suite/data.json";
 
@@ -28,11 +39,19 @@ function describe(env, container) {
   });
 }
 
+// Each captured sub-plugin section is one bare <div> right after its
+// heading; today two are on by default: figures, then explorer.
 function figuresSection(containerEl) {
   const bare = Array.from(containerEl.children).filter(
     (c) => c.tagName === "DIV" && c.className === ""
   );
-  eq(bare.length, 1, "exactly one bare <div> section wrapper (the figures section)");
+  eq(bare.length, 2, "exactly two bare <div> section wrappers (figures, then explorer)");
+  const heading = bare[0].previousElementSibling;
+  eq(
+    heading && heading.querySelector(".setting-item-name").textContent,
+    "Tufte Figures",
+    "the first bare section follows the Tufte Figures heading"
+  );
   return bare[0];
 }
 
@@ -59,11 +78,12 @@ module.exports = async function t5() {
   deepEq(
     toggles.map((t) => t.name),
     MODULE_NAMES,
-    "the four module toggles, in canonical order"
+    "the module toggles, in canonical order"
   );
   for (const t of toggles) {
+    const on = OFF_BY_DEFAULT.indexOf(t.name) === -1;
     eq(t.controls.length, 1, t.name + ": exactly one toggle control");
-    eq(t.controls[0].value, true, t.name + ": module enabled by default");
+    eq(t.controls[0].value, on, t.name + ": module " + (on ? "enabled" : "disabled") + " by default");
     ok(t.desc.length > 0, t.name + ": toggle carries a description");
   }
 

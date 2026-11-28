@@ -178,7 +178,7 @@ module.exports = async function t11() {
     const toggles = moduleToggleRows(en.env, tab.containerEl);
     deepEq(
       toggles.map((t) => t.name),
-      ["Tufte Backlinks", "Tufte Figures", "Tufte Inline", "Tufte Sidenotes"],
+      ["Tufte Backlinks", "Tufte Figures", "Tufte Inline", "Tufte Sidenotes", "Roam Research Sidebar Mode", "Explorer Pins and Icons"],
       label + ": module display names"
     );
     eq(
@@ -247,13 +247,18 @@ module.exports = async function t11() {
   const zhToggles = moduleToggleRows(zh.env, zhTab.containerEl);
   deepEq(
     zhToggles.map((t) => t.name),
-    ["Tufte Backlinks", "Tufte Figures", "Tufte Inline", "Tufte Sidenotes"],
+    ["Tufte Backlinks", "Tufte Figures", "Tufte Inline", "Tufte Sidenotes", "Roam Research Sidebar Mode", "Explorer Pins and Icons"],
     "module display names stay English — they are product names"
   );
   eq(
     zhToggles[3].desc,
     "阅读视图中的旁注与边注。",
     "…but their blurbs are translated"
+  );
+  eq(
+    zhToggles[4].desc,
+    "仿 Roam Research 的双窗格布局：一个主窗格与一个侧栏窗格，扁平的堆叠标签页，以及一条隐藏两侧侧边栏的命令。默认关闭。",
+    "…the Suite-era module's blurb included"
   );
 
   // The Companions tab under Chinese — the default Chinese slot's heading

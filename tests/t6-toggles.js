@@ -28,8 +28,8 @@ module.exports = async function t6() {
     ["tufte-figures", "tufte-inline", "tufte-sidenotes"],
     "baseline processor order"
   );
-  eq(r.commands.size, 11, "baseline command count");
-  eq(plugin.settingSections.length, 1, "baseline settings sections");
+  eq(r.commands.size, 13, "baseline command count");
+  eq(plugin.settingSections.length, 2, "baseline settings sections (figures, explorer)");
 
   // ---- off ----
   await plugin.setModuleEnabled("figures", false);
@@ -40,12 +40,12 @@ module.exports = async function t6() {
   for (const id of FIG_COMMANDS) {
     eq(r.commands.has(id), false, "figures off: command " + id + " must be gone");
   }
-  eq(r.commands.size, 6, "figures off: six commands remain");
-  eq(plugin.settingSections.length, 0, "figures off: no captured settings sections");
+  eq(r.commands.size, 8, "figures off: eight commands remain");
+  eq(plugin.settingSections.length, 1, "figures off: only the explorer settings section remains");
   eq(r.editorExtensions.length, 1, "figures off: inline's editor extension survives");
   deepEq(
     plugin.loadedSubs.map((s) => s.manifest.id),
-    ["tufte-backlinks", "tufte-inline", "tufte-sidenotes"],
+    ["tufte-backlinks", "tufte-inline", "tufte-sidenotes", "tufte-explorer"],
     "figures off: loadedSubs"
   );
 
@@ -62,16 +62,16 @@ module.exports = async function t6() {
     ["tufte-figures", "tufte-inline", "tufte-sidenotes"],
     "figures on: registration order is re-canonicalised (figures first)"
   );
-  eq(r.commands.size, 11, "figures on: eleven commands");
+  eq(r.commands.size, 13, "figures on: thirteen commands");
   for (const id of FIG_COMMANDS) {
     ok(r.commands.has(id), "figures on: command " + id + " is back");
   }
-  eq(plugin.settingSections.length, 1, "figures on: settings section restored");
+  eq(plugin.settingSections.length, 2, "figures on: settings section restored");
   eq(r.settingTabs.length, 1, "figures on: still exactly one setting tab");
   eq(r.editorExtensions.length, 1, "figures on: one editor extension");
   deepEq(
     plugin.loadedSubs.map((s) => s.manifest.id),
-    ["tufte-backlinks", "tufte-figures", "tufte-inline", "tufte-sidenotes"],
+    ["tufte-backlinks", "tufte-figures", "tufte-inline", "tufte-sidenotes", "tufte-explorer"],
     "figures on: loadedSubs back in canonical order"
   );
 
@@ -82,8 +82,8 @@ module.exports = async function t6() {
   eq(r.domListeners.length, 6, "dom listener count is back to the baseline six");
   deepEq(
     r.workspaceEvents.map((e) => e.name).length,
-    10,
-    "workspace subscription count is back to the baseline ten"
+    14,
+    "workspace subscription count is back to the baseline fourteen"
   );
 
   return "off/on cycle clean";

@@ -31,7 +31,7 @@ and evaluated with `new Function(...)`; nothing under the vault is ever written.
 | `harness/load.js` | Reads plugin files as text, evaluates them in sloppy mode with the fake `require` and the shadowed globals. |
 | `harness/fixtures.js` | The fixture corpus (pure data; each env builds its own identical copy). |
 | `harness/assert.js` | Tiny assertion helpers with readable diffs. |
-| `t1…t11`, `run-all.js` | The tests. |
+| `t1…t14`, `run-all.js` | The tests. |
 
 ---
 
@@ -259,6 +259,47 @@ miss it (prefix, not substring). Finally it mirrors the original-vs-suite
 equivalence pattern: the figures module loaded STANDALONE under each
 language must render the same modal tabs, modal field labels, settings rows
 and command names as the suite build does.
+
+**t13** covers Roam Research Sidebar Mode (`tufte-roam-sidebar`, added
+2026-11-27) — the Suite-era fifth module, which has no standalone history
+to be equivalent to and is the one module that is OFF by default. It
+asserts, in the Suite, that the module is not loaded by default, that an
+existing `data.json` without an entry for it keeps it off (an upgrade must
+never switch a workspace-changing mode on), and that toggling it on and off
+registers and removes its one command (`tufte-roam-sidebar:toggle-sidebars`)
+and persists. The rest runs the module against a MODEL of the workspace
+internals it wraps — `splitLeaf`, `createLeafBySplit`, `createLeafInTabGroup`,
+`getLeaf`, `removeChild`, `Keymap.isModEvent` and the stacked-tab layout
+methods, ported from Obsidian 1.15.1's app.js — since the plain harness env
+has no workspace tree: the two-panel cap and the 6 : 4 ratio (and a custom
+width), folding a layout that already holds more (nothing closed, reading
+order kept, rows turned into columns), the sidebar panel stacking itself and
+a manual unstack being respected, the flat stack's one-open-pane rule
+including the path a pre-existing group's bound ResizeObserver takes,
+drop placement by height, Mod+Shift+Click routing (single-use arming; what
+must not arm), the file-explorer row handler, the both-sidebars command, the
+settings section, a localized command name, feature detection (one missing
+internal switches off one behaviour; phones get the command only), and that
+every wrapped method is the identical original again after unload — while a
+wrapper someone else added later is left in place.
+
+**t14** covers Explorer Pins and Icons (`tufte-explorer`, added 2026-11-27),
+the Suite-era sixth module, which is ON by default and loads last. In the
+Suite it checks the default, the load order, the settings section and an
+off/on cycle. The rest runs the module against a MODEL of the file explorer
+view (`getSortedFolderItems` on the prototype, `sort()` through every folder
+item and the root, a 20 ms `requestSort()`, `fileItems` re-keyed on rename,
+and a recording `infinityScroll`), plus a vault model with rename and delete
+events: the stable pinned-first partition at the root and in folders, the
+pinned and gap classes (none when all or nothing is pinned), re-measurement
+of exactly the rows that changed, icon placement, colours (palette, hex,
+refused values), emoji as text, idempotent redraws, hostile `data.json`
+shapes, key migration on file and folder renames (with or without per-child
+events), pruning on delete, the menu items per source and selection, the two
+commands, the icon picker (chunked grid, search, colours, emoji, Enter), the
+import from File Explorer++ and Iconize, a deferred leaf, a throwing
+internal, and an unload that restores the method and strips every trace
+while leaving a later wrapper in place.
 
 ### No behavioural differences found
 

@@ -2,10 +2,10 @@
 "use strict";
 
 /*
- * Fold staged locale files into the four strings-*.json sources.
+ * Fold staged locale files into the strings-*.json sources.
  *
  * Each work/<code>.json is a flat { "<English key>": "<translation>" }
- * covering EVERY key across the four source files (see TRANSLATING.md).
+ * covering EVERY key across the source files (see TRANSLATING.md).
  * This script distributes each translation into the source file that owns
  * its key, under the locale code taken from the file name, and appends any
  * new codes to locales.json. Existing translations for the same locale are
@@ -21,7 +21,7 @@ const fs = require("fs");
 const path = require("path");
 
 const HERE = __dirname;
-const SOURCES = ["figures", "sidenotes", "inline", "suite"].map((n) => ({
+const SOURCES = ["figures", "sidenotes", "inline", "roam", "explorer", "suite"].map((n) => ({
   name: n,
   file: path.join(HERE, "strings-" + n + ".json")
 }));

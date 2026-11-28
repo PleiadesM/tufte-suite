@@ -1,0 +1,131 @@
+/* ============================================================================
+   Roam Research Sidebar Mode — flat stacks, and the hidden sidebar panel.
+
+   The flat-stack rules are scoped to body.tufte-roam-sidebar-mode, which
+   the module sets while it is on (and only where Obsidian has stacked tabs
+   at all); the rules at the end match only classes the module itself puts
+   on a tab group or on its own button. Obsidian's own stacked tabs are side-by-side sliding panes with the
+   titles turned on their sides; in this mode a stacked tab group is a
+   column instead: each tab's title is a flat bar, the bars run from top to
+   bottom, and the one open page fills the space between them.
+
+   Layout is a plain column flexbox with no scrolling and no sticky
+   positioning: bars are fixed-height rows, the current tab's pane takes
+   the remaining height, and every other pane is out of the layout
+   (.is-hidden, which the module keeps on all panes but the current one).
+
+   Specificity: app.css styles the stack at (0,5,0)–(0,7,0) under
+   ".workspace .mod-root .workspace-tabs.mod-stacked .workspace-tab-container"
+   (the (0,7,0) ones being its .mod-rtl variants and ".is-hidden > *");
+   each rule here repeats the stock selector with "body.<class>" in front,
+   adding (0,1,1), so it wins on specificity alone. !important appears
+   where the adversary is an INLINE style — Obsidian writes left/right
+   offsets and min/max widths on the bars and panes for its horizontal
+   stack, and tab groups that existed before the mode was switched on keep
+   doing so on resize — and once more on the hidden panes, so that no
+   display value written later can bring a second pane into the column.
+   ============================================================================ */
+
+body.tufte-roam-sidebar-mode .workspace .mod-root .workspace-tabs.mod-stacked .workspace-tab-container {
+  flex-direction: column;
+  overflow: hidden;
+}
+
+body.tufte-roam-sidebar-mode .workspace .mod-root .workspace-tabs.mod-stacked .workspace-tab-container > * {
+  position: relative;
+  left: auto !important;
+  right: auto !important;
+}
+
+/* The bar: a row the height of the tab strip, title upright. */
+body.tufte-roam-sidebar-mode .workspace .mod-root .workspace-tabs.mod-stacked .workspace-tab-container .workspace-tab-header {
+  flex: 0 0 auto;
+  width: auto;
+  /* app.css caps a tab header at --tab-max-width (320px); a bar spans the panel */
+  max-width: none;
+  height: var(--header-height);
+  writing-mode: horizontal-tb;
+  text-orientation: mixed;
+  /* a hairline under every bar; no drop shadow — nothing slides here */
+  box-shadow: inset 0 calc(-1 * var(--tab-outline-width)) 0 0 var(--tab-outline-color);
+  cursor: pointer;
+}
+
+body.tufte-roam-sidebar-mode .workspace .mod-root .workspace-tabs.mod-stacked .workspace-tab-container .workspace-tab-header-inner {
+  flex-direction: row;
+  padding: 0 var(--size-4-2) 0 var(--size-4-3);
+  gap: var(--size-4-2);
+}
+
+/* Reading order along the bar: icon, title, status, close. */
+body.tufte-roam-sidebar-mode .workspace .mod-root .workspace-tabs.mod-stacked .workspace-tab-container .workspace-tab-header-inner-icon {
+  order: 1;
+}
+
+body.tufte-roam-sidebar-mode .workspace .mod-root .workspace-tabs.mod-stacked .workspace-tab-container .workspace-tab-header-inner-title {
+  order: 2;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  transform: none;
+  text-align: start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body.tufte-roam-sidebar-mode .workspace .mod-root .workspace-tabs.mod-stacked .workspace-tab-container .workspace-tab-header-status-container {
+  order: 3;
+}
+
+body.tufte-roam-sidebar-mode .workspace .mod-root .workspace-tabs.mod-stacked .workspace-tab-container .workspace-tab-header-inner-close-button {
+  order: 4;
+}
+
+/* The open page takes whatever the bars leave; the others take nothing. */
+body.tufte-roam-sidebar-mode .workspace .mod-root .workspace-tabs.mod-stacked .workspace-tab-container .workspace-leaf {
+  flex: 1 1 0;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  min-width: 0 !important;
+  max-width: none !important;
+}
+
+body.tufte-roam-sidebar-mode .workspace .mod-root .workspace-tabs.mod-stacked .workspace-tab-container .workspace-leaf.is-hidden {
+  display: none !important;
+}
+
+/* ── The sidebar panel, hidden ───────────────────────────────────────────────
+   The reader's choice, made with the button below or the command: the
+   second tab group is out of the layout and the main panel takes the
+   width. Its tabs are kept. */
+.workspace-split.mod-root .workspace-tabs.tufte-roam-panel-hidden {
+  display: none;
+}
+
+/* app.css hides the divider handle of a split's LAST child; with the sidebar
+   panel hidden the main panel is no longer last in the tree, so its handle
+   would sit, live, at the window's edge. */
+.workspace-split.mod-root .workspace-tabs:has(+ .workspace-tabs.tufte-roam-panel-hidden) .workspace-leaf-resize-handle {
+  display: none;
+}
+
+/* The button, at the far end of the main panel's tab strip, dressed as its
+   neighbours there (app.css's new-tab and tab-list buttons) are. */
+.workspace-tab-header-container > .tufte-roam-panel-toggle {
+  -webkit-app-region: no-drag;
+  display: flex;
+  align-items: center;
+  z-index: 1;
+  padding: var(--size-4-2) 0 var(--size-2-3);
+  margin-inline-end: var(--size-2-1);
+}
+
+.workspace-tab-header-container > .tufte-roam-panel-toggle .clickable-icon {
+  color: var(--icon-color);
+  padding: var(--size-2-2);
+  --icon-size: var(--icon-m);
+  --icon-stroke: var(--icon-m-stroke-width);
+  align-items: center;
+}

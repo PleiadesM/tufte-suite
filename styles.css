@@ -1,7 +1,7 @@
-/* Tufte Suite 1.3.1 - GENERATED 2026-08-14 by build-tufte-suite.js.
+/* Tufte Suite 1.4.0 - GENERATED 2026-08-14 by build-tufte-suite.js.
    One suite-level block (the settings tab bar), then a concatenation of
    the standalone plugins' styles.css in load order:
-   tufte-backlinks, tufte-figures, tufte-sidenotes.
+   tufte-backlinks, tufte-figures, tufte-sidenotes, tufte-roam-sidebar, tufte-explorer.
    (tufte-inline has no styles.css; its styling lives in the Tufte theme.)
    Do not hand-edit; fix the generator (suite block) or the standalone
    plugin's styles.css and regenerate. */
@@ -1175,4 +1175,376 @@ body.tufte-sidenotes-enabled .markdown-preview-view .callout[data-callout="margi
     display: block !important;
     margin-top: 0.45rem !important;
   }
+}
+
+/* ═══════════ tufte-roam-sidebar 1.0.0 styles.css ═══════════ */
+
+/* ============================================================================
+   Roam Research Sidebar Mode — flat stacks, and the hidden sidebar panel.
+
+   The flat-stack rules are scoped to body.tufte-roam-sidebar-mode, which
+   the module sets while it is on (and only where Obsidian has stacked tabs
+   at all); the rules at the end match only classes the module itself puts
+   on a tab group or on its own button. Obsidian's own stacked tabs are side-by-side sliding panes with the
+   titles turned on their sides; in this mode a stacked tab group is a
+   column instead: each tab's title is a flat bar, the bars run from top to
+   bottom, and the one open page fills the space between them.
+
+   Layout is a plain column flexbox with no scrolling and no sticky
+   positioning: bars are fixed-height rows, the current tab's pane takes
+   the remaining height, and every other pane is out of the layout
+   (.is-hidden, which the module keeps on all panes but the current one).
+
+   Specificity: app.css styles the stack at (0,5,0)–(0,7,0) under
+   ".workspace .mod-root .workspace-tabs.mod-stacked .workspace-tab-container"
+   (the (0,7,0) ones being its .mod-rtl variants and ".is-hidden > *");
+   each rule here repeats the stock selector with "body.<class>" in front,
+   adding (0,1,1), so it wins on specificity alone. !important appears
+   where the adversary is an INLINE style — Obsidian writes left/right
+   offsets and min/max widths on the bars and panes for its horizontal
+   stack, and tab groups that existed before the mode was switched on keep
+   doing so on resize — and once more on the hidden panes, so that no
+   display value written later can bring a second pane into the column.
+   ============================================================================ */
+
+body.tufte-roam-sidebar-mode .workspace .mod-root .workspace-tabs.mod-stacked .workspace-tab-container {
+  flex-direction: column;
+  overflow: hidden;
+}
+
+body.tufte-roam-sidebar-mode .workspace .mod-root .workspace-tabs.mod-stacked .workspace-tab-container > * {
+  position: relative;
+  left: auto !important;
+  right: auto !important;
+}
+
+/* The bar: a row the height of the tab strip, title upright. */
+body.tufte-roam-sidebar-mode .workspace .mod-root .workspace-tabs.mod-stacked .workspace-tab-container .workspace-tab-header {
+  flex: 0 0 auto;
+  width: auto;
+  /* app.css caps a tab header at --tab-max-width (320px); a bar spans the panel */
+  max-width: none;
+  height: var(--header-height);
+  writing-mode: horizontal-tb;
+  text-orientation: mixed;
+  /* a hairline under every bar; no drop shadow — nothing slides here */
+  box-shadow: inset 0 calc(-1 * var(--tab-outline-width)) 0 0 var(--tab-outline-color);
+  cursor: pointer;
+}
+
+body.tufte-roam-sidebar-mode .workspace .mod-root .workspace-tabs.mod-stacked .workspace-tab-container .workspace-tab-header-inner {
+  flex-direction: row;
+  padding: 0 var(--size-4-2) 0 var(--size-4-3);
+  gap: var(--size-4-2);
+}
+
+/* Reading order along the bar: icon, title, status, close. */
+body.tufte-roam-sidebar-mode .workspace .mod-root .workspace-tabs.mod-stacked .workspace-tab-container .workspace-tab-header-inner-icon {
+  order: 1;
+}
+
+body.tufte-roam-sidebar-mode .workspace .mod-root .workspace-tabs.mod-stacked .workspace-tab-container .workspace-tab-header-inner-title {
+  order: 2;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  transform: none;
+  text-align: start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body.tufte-roam-sidebar-mode .workspace .mod-root .workspace-tabs.mod-stacked .workspace-tab-container .workspace-tab-header-status-container {
+  order: 3;
+}
+
+body.tufte-roam-sidebar-mode .workspace .mod-root .workspace-tabs.mod-stacked .workspace-tab-container .workspace-tab-header-inner-close-button {
+  order: 4;
+}
+
+/* The open page takes whatever the bars leave; the others take nothing. */
+body.tufte-roam-sidebar-mode .workspace .mod-root .workspace-tabs.mod-stacked .workspace-tab-container .workspace-leaf {
+  flex: 1 1 0;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  min-width: 0 !important;
+  max-width: none !important;
+}
+
+body.tufte-roam-sidebar-mode .workspace .mod-root .workspace-tabs.mod-stacked .workspace-tab-container .workspace-leaf.is-hidden {
+  display: none !important;
+}
+
+/* ── The sidebar panel, hidden ───────────────────────────────────────────────
+   The reader's choice, made with the button below or the command: the
+   second tab group is out of the layout and the main panel takes the
+   width. Its tabs are kept. */
+.workspace-split.mod-root .workspace-tabs.tufte-roam-panel-hidden {
+  display: none;
+}
+
+/* app.css hides the divider handle of a split's LAST child; with the sidebar
+   panel hidden the main panel is no longer last in the tree, so its handle
+   would sit, live, at the window's edge. */
+.workspace-split.mod-root .workspace-tabs:has(+ .workspace-tabs.tufte-roam-panel-hidden) .workspace-leaf-resize-handle {
+  display: none;
+}
+
+/* The button, at the far end of the main panel's tab strip, dressed as its
+   neighbours there (app.css's new-tab and tab-list buttons) are. */
+.workspace-tab-header-container > .tufte-roam-panel-toggle {
+  -webkit-app-region: no-drag;
+  display: flex;
+  align-items: center;
+  z-index: 1;
+  padding: var(--size-4-2) 0 var(--size-2-3);
+  margin-inline-end: var(--size-2-1);
+}
+
+.workspace-tab-header-container > .tufte-roam-panel-toggle .clickable-icon {
+  color: var(--icon-color);
+  padding: var(--size-2-2);
+  --icon-size: var(--icon-m);
+  --icon-stroke: var(--icon-m-stroke-width);
+  align-items: center;
+}
+
+/* ═══════════ tufte-explorer 1.0.0 styles.css ═══════════ */
+
+/* ============================================================================
+   Explorer Pins and Icons — pinned rows, the gap after them, row icons, and
+   the icon picker. The gap follows Tufte CSS, a pinned title the app's own
+   dialog title; the inks are the Tufte theme's own tokens, with fallbacks
+   so that other themes work.
+   ============================================================================ */
+
+body {
+  /* A pinned row's title is set as a dialog's title (Obsidian's .modal-title): the
+     interface face, upright, at the medium interface size and the semibold weight.
+     In the Tufte theme that is Gill Sans SemiBold at 16px beside the 14px rows.
+     To try the theme's third-level heading instead, set the size to
+     calc(var(--nav-item-size) * 17 / 14), the font to var(--h3-font), the style to
+     var(--h3-style) and the weight to var(--h3-weight). */
+  --tufte-explorer-pin-size: var(--font-ui-medium, 16px);
+  --tufte-explorer-pin-font: var(--font-interface, inherit);
+  --tufte-explorer-pin-style: normal;
+  --tufte-explorer-pin-weight: var(--font-semibold, 600);
+  /* The dialog title's ink, for folders as for files: a pinned folder is not muted. */
+  --tufte-explorer-pin-color: var(--text-normal);
+  /* White space, no rule: one em of an ordinary row (Tufte CSS h2/h3 margin-bottom 1.4rem). */
+  --tufte-explorer-pin-gap: var(--nav-item-size, 14px);
+  --tufte-explorer-icon-size: 1.1em;
+  --tufte-explorer-icon-stroke: 1.5px;
+  --tufte-explorer-icon-gap: 0.45em;
+
+  /* The seven named inks: the theme's accent and its Gruvbox code inks
+     (light values as fallbacks). */
+  --tufte-explorer-accent: var(--tufte-accent, var(--text-accent));
+  --tufte-explorer-orange: var(--tufte-code-orange, #af3a03);
+  --tufte-explorer-yellow: var(--tufte-code-yellow, #b57614);
+  --tufte-explorer-green: var(--tufte-code-green, #79740e);
+  --tufte-explorer-aqua: var(--tufte-code-aqua, #427b58);
+  --tufte-explorer-blue: var(--tufte-code-blue, #076678);
+  --tufte-explorer-purple: var(--tufte-code-purple, #8f3f71);
+}
+
+/* Dark fallbacks: Gruvbox's bright set. In the Tufte theme the tokens
+   themselves already carry these values. */
+.theme-dark {
+  --tufte-explorer-orange: var(--tufte-code-orange, #fe8019);
+  --tufte-explorer-yellow: var(--tufte-code-yellow, #fabd2f);
+  --tufte-explorer-green: var(--tufte-code-green, #b8bb26);
+  --tufte-explorer-aqua: var(--tufte-code-aqua, #8ec07c);
+  --tufte-explorer-blue: var(--tufte-code-blue, #83a598);
+  --tufte-explorer-purple: var(--tufte-code-purple, #d3869b);
+}
+
+/* ---- pinned rows ---------------------------------------------------------- */
+
+.nav-files-container .tree-item.tufte-explorer-pinned > .tree-item-self {
+  font-size: var(--tufte-explorer-pin-size);
+  --nav-item-color: var(--tufte-explorer-pin-color);
+  --nav-item-weight: var(--tufte-explorer-pin-weight);
+  --nav-item-weight-hover: var(--tufte-explorer-pin-weight);
+  --nav-item-weight-active: var(--tufte-explorer-pin-weight);
+}
+
+/* Face and style reach the title only: the row's icon and its file-type tag keep their own. */
+.nav-files-container .tree-item.tufte-explorer-pinned > .tree-item-self > .tree-item-inner {
+  font-family: var(--tufte-explorer-pin-font);
+  font-style: var(--tufte-explorer-pin-style);
+}
+
+.nav-files-container .tree-item.tufte-explorer-pin-last {
+  margin-bottom: var(--tufte-explorer-pin-gap);
+}
+
+/* ---- row icons ------------------------------------------------------------ */
+
+.tufte-explorer-icon {
+  display: flex;
+  align-self: center;
+  flex: 0 0 auto;
+  line-height: 1;
+  margin-inline-end: var(--tufte-explorer-icon-gap);
+  color: inherit;
+}
+
+.tufte-explorer-icon svg {
+  width: var(--tufte-explorer-icon-size);
+  height: var(--tufte-explorer-icon-size);
+  stroke-width: var(--tufte-explorer-icon-stroke);
+}
+
+.tufte-explorer-icon.is-emoji {
+  font-size: var(--tufte-explorer-icon-size);
+}
+
+/* Colour reaches the icon only, never the title text. */
+.tufte-explorer-icon[data-color="accent"],
+.tufte-explorer-picker [data-color="accent"] { color: var(--tufte-explorer-accent); }
+.tufte-explorer-icon[data-color="orange"],
+.tufte-explorer-picker [data-color="orange"] { color: var(--tufte-explorer-orange); }
+.tufte-explorer-icon[data-color="yellow"],
+.tufte-explorer-picker [data-color="yellow"] { color: var(--tufte-explorer-yellow); }
+.tufte-explorer-icon[data-color="green"],
+.tufte-explorer-picker [data-color="green"] { color: var(--tufte-explorer-green); }
+.tufte-explorer-icon[data-color="aqua"],
+.tufte-explorer-picker [data-color="aqua"] { color: var(--tufte-explorer-aqua); }
+.tufte-explorer-icon[data-color="blue"],
+.tufte-explorer-picker [data-color="blue"] { color: var(--tufte-explorer-blue); }
+.tufte-explorer-icon[data-color="purple"],
+.tufte-explorer-picker [data-color="purple"] { color: var(--tufte-explorer-purple); }
+
+/* ---- the icon picker: flat, hairlines only -------------------------------- */
+
+.tufte-explorer-picker {
+  width: min(32rem, calc(100vw - 2rem));
+}
+
+.tufte-explorer-picker .tufte-explorer-search {
+  width: 100%;
+  margin-bottom: 0.75em;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.tufte-explorer-picker .tufte-explorer-colors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4em;
+  margin-bottom: 0.75em;
+}
+
+.tufte-explorer-picker .tufte-explorer-colors-label {
+  margin-inline-end: 0.35em;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small, 13px);
+}
+
+/* Swatches: small squares filled with their own ink; the selected one
+   carries a hairline ring. "Default" is the row's ink. */
+.tufte-explorer-picker .tufte-explorer-swatch {
+  width: 18px;
+  height: 18px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: currentColor;
+  cursor: pointer;
+  outline: 1px solid transparent;
+  outline-offset: 2px;
+}
+
+.tufte-explorer-picker .tufte-explorer-swatch.is-default {
+  color: var(--nav-item-color, var(--text-muted));
+}
+
+.tufte-explorer-picker .tufte-explorer-swatch:hover,
+.tufte-explorer-picker .tufte-explorer-swatch:focus-visible {
+  outline-color: var(--tufte-rule, var(--background-modifier-border));
+}
+
+.tufte-explorer-picker .tufte-explorer-swatch.is-selected {
+  outline-color: var(--text-normal);
+}
+
+/* The custom colour well: same square, the browser's own chip inside. */
+.tufte-explorer-picker input.tufte-explorer-custom {
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.tufte-explorer-picker input.tufte-explorer-custom::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.tufte-explorer-picker input.tufte-explorer-custom::-webkit-color-swatch {
+  border: 1px solid var(--tufte-rule, var(--background-modifier-border));
+  border-radius: 0;
+}
+
+.tufte-explorer-picker .tufte-explorer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
+  gap: 2px;
+  max-height: min(50vh, 22rem);
+  overflow-y: auto;
+}
+
+.tufte-explorer-picker .tufte-explorer-grid:not([data-color]) {
+  color: var(--text-normal);
+}
+
+.tufte-explorer-picker .tufte-explorer-tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+}
+
+.tufte-explorer-picker .tufte-explorer-tile svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: var(--tufte-explorer-icon-stroke);
+}
+
+.tufte-explorer-picker .tufte-explorer-tile.is-emoji {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.tufte-explorer-picker .tufte-explorer-tile:hover,
+.tufte-explorer-picker .tufte-explorer-tile:focus-visible {
+  background: transparent;
+  outline-color: var(--tufte-rule, var(--background-modifier-border));
+}
+
+.tufte-explorer-picker .tufte-explorer-picker-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.75em;
+}
+
+.tufte-explorer-picker .tufte-explorer-picker-footer button {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.tufte-explorer-import-result:empty {
+  display: none;
 }

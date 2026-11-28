@@ -556,6 +556,9 @@ function makeEnv(opts = {}) {
     editorLivePreviewField: {},
     addIcon: (name, svg) => registries.icons.push({ op: "addIcon", name }),
     setIcon: (el, name) => registries.icons.push({ op: "setIcon", name }),
+    // A small slice of Obsidian's icon ids (getIconIds() in 1.15.1 returns
+    // every Lucide id with its "lucide-" prefix, then Obsidian's own).
+    getIconIds: () => ["lucide-home", "lucide-pin", "lucide-folder", "lucide-file-text"],
     Platform: { isDesktop: true, isMobile: false },
     normalizePath: (p) => String(p).replace(/\\+/g, "/"),
     debounce: (fn, wait) => fn,

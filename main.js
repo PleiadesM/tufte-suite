@@ -1,16 +1,21 @@
 /* ============================================================================
- * Tufte Suite 1.3.1 - the four Tufte plugins bundled as one plugin.
+ * Tufte Suite 1.4.0 - the Tufte plugins bundled as one plugin.
  *
  * GENERATED FILE - built 2026-08-14 by build-tufte-suite.js from:
  *   tufte-backlinks 1.0.1     (embedded verbatim)
  *   tufte-figures 1.9.0       (embedded with ONE patch: quilt store path -> plugins/tufte-suite/quilts)
  *   tufte-inline 1.4.0        (embedded verbatim)
  *   tufte-sidenotes 1.9.1     (embedded verbatim)
+ *   tufte-roam-sidebar 1.0.0  (embedded verbatim)
+ *   tufte-explorer 1.0.0      (embedded verbatim)
  *
  * Module load order mirrors the vault's community-plugins.json order:
  *   backlinks -> figures -> inline -> sidenotes
  * so Markdown post-processor registration order and capture-phase DOM
  * handler order are exactly what the four standalone plugins produce today.
+ * Roam Research Sidebar Mode (tufte-roam-sidebar) loads after them and is
+ * the one module that is off by default; Explorer Pins and Icons
+ * (tufte-explorer) loads last.
  *
  * Do not hand-edit the VERBATIM sections between TUFTE-SUITE:BEGIN/END
  * markers; fix the standalone plugin and regenerate. Suite-only logic
@@ -5630,6 +5635,2487 @@ function nextNumericFootnoteLabel(source) {
 /*<<<TUFTE-SUITE:END tufte-sidenotes/main.js>>>*/
 });
 
+defineSubmodule({
+  key: "roam",
+  id: "tufte-roam-sidebar",
+  name: "Roam Research Sidebar Mode",
+  version: "1.0.0",
+  blurb: "A two-panel layout after Roam Research: a main panel and a sidebar panel, flat stacked tabs, and one command to hide both sidebars. Off by default.",
+  defaultEnabled: false
+}, function (module, exports, require) {
+/*<<<TUFTE-SUITE:BEGIN tufte-roam-sidebar/main.js v1.0.0>>>*/
+const obsidian = require("obsidian");
+const { Plugin, PluginSettingTab, Setting } = obsidian;
+
+// --- Localized UI strings ---------------------------------------------------
+// Keyed by the exact English literal; tt() falls back to its input, so the
+// English behaviour is byte-identical by construction. The lookup is lazy
+// (localStorage is read per call) so a language change takes effect without a
+// reload of the module. The block between the TUFTE-L10N markers is GENERATED
+// by the Suite's build-l10n.js from l10n/strings-roam.json — edit the
+// JSON, never this block.
+// TUFTE-L10N:BEGIN roam
+var TUFTE_L10N = {
+  "Toggle left and right sidebars": { "zh": "切换左右侧边栏", "ja": "左右のサイドバーを切り替え", "ko": "왼쪽 및 오른쪽 사이드바 토글", "fr": "Afficher ou masquer les barres latérales gauche et droite", "it": "Mostra o nascondi le barre laterali sinistra e destra", "es": "Mostrar u ocultar las barras laterales izquierda y derecha", "zh-tw": "切換左右側邊欄", "de": "Linke und rechte Seitenleiste ein-/ausblenden", "pt": "Mostrar ou ocultar as barras laterais esquerda e direita", "ru": "Переключить левую и правую боковые панели", "uk": "Перемкнути ліву та праву бічні панелі", "pl": "Przełącz lewy i prawy pasek boczny", "nl": "Linker- en rechterzijbalk tonen/verbergen", "tr": "Sol ve sağ kenar çubuklarını aç/kapat", "pt-br": "Alternar as barras laterais esquerda e direita", "cs": "Přepnout levý a pravý postranní panel", "sk": "Prepnúť ľavý a pravý bočný panel", "da": "Vis/skjul venstre og højre sidebjælke", "ar": "تبديل الشريطين الجانبيين الأيسر والأيمن", "sr": "Укључи или искључи леву и десну бочну траку", "bn": "বাম ও ডান সাইডবার টগল করুন", "ca": "Mostra o amaga les barres laterals esquerra i dreta", "el": "Εναλλαγή αριστερής και δεξιάς πλευρικής στήλης", "ro": "Comută barele laterale din stânga și din dreapta", "sv": "Visa/dölj vänster och höger sidofält", "fi": "Näytä tai piilota vasen ja oikea sivupalkki", "hu": "Bal és jobb oldalsáv be- és kikapcsolása", "sq": "Shfaq/fshih shiritat anësorë majtas dhe djathtas", "no": "Vis eller skjul venstre og høyre sidefelt", "lv": "Pārslēgt kreiso un labo sānjoslu", "vi": "Bật/tắt thanh bên trái và phải", "he": "הצגה או הסתרה של סרגלי הצד השמאלי והימני", "ms": "Togol bar sisi kiri dan kanan", "id": "Alihkan bilah sisi kiri dan kanan", "fa": "نمایش یا پنهان‌کردن نوارهای کناری چپ و راست", "be": "Пераключыць левую і правую бакавыя панэлі", "ne": "बायाँ र दायाँ साइडबार टगल गर्नुहोस्", "th": "สลับแถบด้านข้างซ้ายและขวา", "uz": "Chap va o'ng yon panellarni ko'rsatish/yashirish", "am": "የግራና የቀኝ የጎን አሞሌዎችን አሳይ/ደብቅ", "sa": "वामदक्षिणपार्श्वपट्टिकयोः प्रदर्शनं गोपनं च", "ga": "Scoránaigh na barraí taoibh ar chlé agus ar dheis", "ka": "მარცხენა და მარჯვენა გვერდითი ზოლების ჩვენება/დამალვა", "kh": "បិទ/បើករបារចំហៀងឆ្វេង និងស្ដាំ" },
+  "Toggle sidebar panel": { "zh": "切换侧栏窗格", "ja": "サイドペインを切り替え", "ko": "사이드 패널 토글", "fr": "Afficher ou masquer le panneau latéral", "it": "Mostra o nascondi il pannello laterale", "es": "Mostrar u ocultar el panel lateral", "zh-tw": "切換側欄窗格", "de": "Seitenpanel ein-/ausblenden", "pt": "Mostrar ou ocultar o painel lateral", "ru": "Переключить боковую колонку", "uk": "Перемкнути бічну колонку", "pl": "Przełącz panel boczny", "nl": "Zijpaneel tonen/verbergen", "tr": "Kenar panelini aç/kapat", "pt-br": "Alternar o painel lateral", "cs": "Přepnout boční sloupec", "sk": "Prepnúť bočný stĺpec", "da": "Vis/skjul sidepanelet", "ar": "تبديل اللوحة الجانبية", "sr": "Укључи или искључи бочни панел", "bn": "পার্শ্ব প্যানেল টগল করুন", "ca": "Mostra o amaga el panell lateral", "el": "Εναλλαγή πλευρικού πλαισίου", "ro": "Comută panoul lateral", "sv": "Visa/dölj sidopanelen", "fi": "Näytä tai piilota sivupaneeli", "hu": "Oldalpanel be- és kikapcsolása", "sq": "Shfaq/fshih panelin anësor", "no": "Vis eller skjul sideruten", "lv": "Pārslēgt sānu paneli", "vi": "Bật/tắt khung bên", "he": "הצגה או הסתרה של חלונית הצד", "ms": "Togol panel sisi", "id": "Alihkan panel samping", "fa": "نمایش یا پنهان‌کردن پنل کناری", "be": "Пераключыць бакавую калонку", "ne": "साइड प्यानल टगल गर्नुहोस्", "th": "สลับแผงข้าง", "uz": "Yon ustunni ko'rsatish/yashirish", "am": "የጎን ፓነልን አሳይ/ደብቅ", "sa": "पार्श्वफलकस्य प्रदर्शनं गोपनं च", "ga": "Scoránaigh an painéal taoibh", "ka": "გვერდითი პანელის ჩვენება/დამალვა", "kh": "បិទ/បើកបន្ទះចំហៀង" },
+  "The main area holds at most two panels: a main panel and a sidebar panel beside it. Any further split opens as a tab in the sidebar panel, and Cmd/Ctrl + Shift + Click opens a note there. Stacked tabs become flat bars, top to bottom; the sidebar panel stacks on its own once it holds two tabs.": { "zh": "主区域最多容纳两个窗格：主窗格，以及其旁的侧栏窗格。此后再拆分出的内容都会作为标签页在侧栏窗格中打开；Cmd/Ctrl + Shift + Click 可在其中打开笔记。堆叠标签页呈现为自上而下排列的扁平标题栏；侧栏窗格一旦容纳两个标签页，便会自行堆叠。", "ja": "メイン領域には最大二つのペインを置けます。メインペインと、その横のサイドペインです。それ以上の分割はサイドペインのタブとして開き、Cmd/Ctrl + Shift + Click でノートをそこに開きます。スタックしたタブは上から下へ並ぶ平らなタイトルバーになり、サイドペインはタブが二つになると自動的にスタックされます。", "ko": "메인 영역에는 최대 두 개의 패널, 곧 메인 패널과 그 옆의 사이드 패널만 둡니다. 그 이상의 분할은 사이드 패널의 탭으로 열리며, Cmd/Ctrl + Shift + Click으로 노트를 그곳에 열 수 있습니다. 쌓인 탭은 위에서 아래로 놓인 납작한 막대가 되고, 사이드 패널은 탭이 두 개가 되면 스스로 쌓입니다.", "fr": "La zone principale contient au plus deux panneaux : un panneau principal et, à côté, un panneau latéral. Toute division supplémentaire s'ouvre comme onglet dans le panneau latéral, et Cmd/Ctrl + Shift + Click y ouvre une note. Les onglets empilés deviennent des barres plates, de haut en bas ; le panneau latéral s'empile de lui-même dès qu'il contient deux onglets.", "it": "L'area principale contiene al massimo due pannelli: un pannello principale e, accanto, un pannello laterale. Ogni ulteriore divisione si apre come scheda nel pannello laterale, e Cmd/Ctrl + Shift + Click vi apre una nota. Le schede impilate diventano barre piatte, dall'alto verso il basso; il pannello laterale si impila da sé non appena contiene due schede.", "es": "El área principal contiene como máximo dos paneles: un panel principal y, a su lado, un panel lateral. Cualquier división adicional se abre como pestaña en el panel lateral, y Cmd/Ctrl + Shift + Click abre allí una nota. Las pestañas apiladas se convierten en barras planas, de arriba abajo; el panel lateral se apila por sí solo en cuanto contiene dos pestañas.", "zh-tw": "主區域最多容納兩個窗格：主窗格，以及其旁的側欄窗格。此後再分割出的內容都會以分頁形式在側欄窗格中開啟；Cmd/Ctrl + Shift + Click 可在其中開啟筆記。堆疊分頁呈現為由上而下排列的扁平標題列；側欄窗格一旦容納兩個分頁，便會自行堆疊。", "de": "Der Hauptbereich fasst höchstens zwei Panels: ein Hauptpanel und daneben ein Seitenpanel. Jede weitere Teilung öffnet sich als Tab im Seitenpanel, und Cmd/Ctrl + Shift + Click öffnet dort eine Notiz. Gestapelte Tabs werden zu flachen Streifen, von oben nach unten; das Seitenpanel stapelt sich von selbst, sobald es zwei Tabs enthält.", "pt": "A área principal contém no máximo dois painéis: um painel principal e, ao seu lado, um painel lateral. Qualquer divisão adicional abre como separador no painel lateral, e Cmd/Ctrl + Shift + Click abre aí uma nota. Os separadores empilhados passam a barras planas, de cima para baixo; o painel lateral empilha-se por si só assim que contém dois separadores.", "ru": "Основная область вмещает не более двух колонок: главную колонку и боковую колонку рядом с ней. Любое дальнейшее разделение открывается как вкладка в боковой колонке, а Cmd/Ctrl + Shift + Click открывает там заметку. Вкладки, сложенные стопкой, становятся плоскими строками заголовков, расположенными сверху вниз; боковая колонка сама складывает вкладки в стопку, как только в ней оказываются две вкладки.", "uk": "Основна область вміщує щонайбільше дві колонки: головну колонку й бічну колонку поруч із нею. Будь-який подальший поділ відкривається як вкладка в бічній колонці, а Cmd/Ctrl + Shift + Click відкриває там нотатку. Вкладки, складені стосом, стають пласкими рядками заголовків згори донизу; бічна колонка сама складає вкладки в стос, щойно в ній опиняються дві вкладки.", "pl": "Obszar główny mieści najwyżej dwa panele: panel główny i obok niego panel boczny. Każdy kolejny podział otwiera się jako karta w panelu bocznym, a Cmd/Ctrl + Shift + Click otwiera tam notatkę. Karty ułożone w stos stają się płaskimi belkami tytułowymi, od góry do dołu; panel boczny sam układa karty w stos, gdy tylko zawiera dwie karty.", "nl": "Het hoofdgebied bevat hooguit twee panelen: een hoofdpaneel en daarnaast een zijpaneel. Elke verdere splitsing opent als tabblad in het zijpaneel, en Cmd/Ctrl + Shift + Click opent daar een notitie. Gestapelde tabbladen worden platte balken, van boven naar beneden; het zijpaneel stapelt vanzelf zodra het twee tabbladen bevat.", "tr": "Ana alan en fazla iki panel barındırır: bir ana panel ve yanında bir kenar paneli. Sonraki her bölme kenar panelinde bir sekme olarak açılır; Cmd/Ctrl + Shift + Click ise bir notu orada açar. Yığılmış sekmeler yukarıdan aşağıya dizilen düz başlık şeritlerine dönüşür; kenar paneli iki sekme barındırdığı anda kendiliğinden yığılır.", "pt-br": "A área principal comporta no máximo dois painéis: um painel principal e, ao lado dele, um painel lateral. Qualquer divisão adicional abre como aba no painel lateral, e Cmd/Ctrl + Shift + Click abre uma nota ali. As abas empilhadas viram barras planas, de cima para baixo; o painel lateral se empilha sozinho assim que contém duas abas.", "cs": "Hlavní oblast pojme nejvýše dva sloupce: hlavní sloupec a vedle něj boční sloupec. Každé další rozdělení se otevře jako karta v bočním sloupci a Cmd/Ctrl + Shift + Click tam otevře poznámku. Karty skládané na sebe se mění v ploché titulkové pruhy seřazené shora dolů; boční sloupec začne karty skládat sám, jakmile obsahuje dvě karty.", "sk": "Hlavná oblasť pojme najviac dva stĺpce: hlavný stĺpec a vedľa neho bočný stĺpec. Každé ďalšie rozdelenie sa otvorí ako karta v bočnom stĺpci a Cmd/Ctrl + Shift + Click tam otvorí poznámku. Karty skladané na seba sa menia na ploché titulkové pruhy zoradené zhora nadol; bočný stĺpec začne karty skladať sám, len čo obsahuje dve karty.", "da": "Hovedområdet rummer højst to paneler: et hovedpanel og ved siden af det et sidepanel. Enhver yderligere opdeling åbner som fane i sidepanelet, og Cmd/Ctrl + Shift + Click åbner en note dér. Stablede faner bliver til flade striber, oppefra og ned; sidepanelet stabler sig selv, så snart det rummer to faner.", "ar": "تضمّ المنطقة الرئيسية لوحتين على الأكثر: لوحة رئيسية ولوحة جانبية بجوارها. يُفتح كل تقسيم إضافي علامةَ تبويب في اللوحة الجانبية، ويفتح Cmd/Ctrl + Shift + Click ملاحظةً هناك. تصبح علامات التبويب المكدّسة سطورَ عناوين مسطّحة مرتّبة من الأعلى إلى الأسفل؛ وتتكدّس علامات التبويب في اللوحة الجانبية من تلقاء نفسها حين تضمّ علامتَي تبويب.", "sr": "Главна област садржи највише два панела: главни панел и поред њега бочни панел. Свака даља подела отвара се као картица у бочном панелу, а Cmd/Ctrl + Shift + Click тамо отвара белешку. Сложене картице постају равне насловне линије поређане одозго надоле; бочни панел сам слаже своје картице чим их садржи две.", "bn": "প্রধান এলাকায় সর্বোচ্চ দুটি প্যানেল থাকে: একটি প্রধান প্যানেল এবং তার পাশে একটি পার্শ্ব প্যানেল। এর পরের যেকোনো স্প্লিট পার্শ্ব প্যানেলে একটি ট্যাব হিসেবে খোলে, আর Cmd/Ctrl + Shift + Click সেখানে একটি নোট খোলে। স্ট্যাক করা ট্যাবগুলো ওপর থেকে নিচে সাজানো সমতল বারে পরিণত হয়; পার্শ্ব প্যানেলে দুটি ট্যাব হলেই সেটি নিজে থেকে স্ট্যাক হয়।", "ca": "L’àrea principal conté com a màxim dos panells: un panell principal i, al costat, un panell lateral. Qualsevol divisió addicional s’obre com a pestanya al panell lateral, i Cmd/Ctrl + Shift + Click hi obre una nota. Les pestanyes apilades esdevenen barres planes, de dalt a baix; el panell lateral s’apila tot sol tan bon punt conté dues pestanyes.", "el": "Η κύρια περιοχή περιέχει το πολύ δύο πλαίσια: ένα κύριο πλαίσιο και, δίπλα του, ένα πλευρικό πλαίσιο. Κάθε επιπλέον διαίρεση ανοίγει ως καρτέλα στο πλευρικό πλαίσιο, και το Cmd/Ctrl + Shift + Click ανοίγει εκεί μια σημείωση. Οι στοιβαγμένες καρτέλες γίνονται επίπεδες γραμμές τίτλου, από πάνω προς τα κάτω· το πλευρικό πλαίσιο στοιβάζει τις καρτέλες του από μόνο του μόλις περιέχει δύο.", "ro": "Zona principală cuprinde cel mult două panouri: un panou principal și, alături, un panou lateral. Orice împărțire suplimentară se deschide ca filă în panoul lateral, iar Cmd/Ctrl + Shift + Click deschide acolo o notiță. Filele stivuite devin bare plate, de sus în jos; panoul lateral se stivuiește singur de îndată ce conține două file.", "sv": "Huvudområdet rymmer högst två paneler: en huvudpanel och bredvid den en sidopanel. Varje ytterligare delning öppnas som en flik i sidopanelen, och Cmd/Ctrl + Shift + Click öppnar en anteckning där. Staplade flikar blir platta titelrader, uppifrån och ned; sidopanelen staplas av sig själv så snart den rymmer två flikar.", "fi": "Pääalue sisältää enintään kaksi paneelia: pääpaneelin ja sen vieressä sivupaneelin. Jokainen uusi jako avautuu välilehtenä sivupaneeliin, ja Cmd/Ctrl + Shift + Click avaa muistiinpanon sinne. Pinotut välilehdet muuttuvat litteiksi otsikkoriveiksi ylhäältä alas; sivupaneeli pinoaa välilehtensä itsestään heti, kun siinä on kaksi välilehteä.", "hu": "A fő terület legfeljebb két panelt tartalmaz: egy fő panelt és mellette egy oldalpanelt. Minden további felosztás lapként nyílik meg az oldalpanelen, a Cmd/Ctrl + Shift + Click pedig ott nyit meg egy jegyzetet. A halmozott lapok lapos fejlécekké válnak, felülről lefelé; az oldalpanel magától halmozza a lapjait, amint két lap van benne.", "sq": "Zona kryesore mban më së shumti dy panele: një panel kryesor dhe pranë tij një panel anësor. Çdo ndarje e mëtejshme hapet si skedë te paneli anësor, dhe Cmd/Ctrl + Shift + Click hap një shënim aty. Skedat e grumbulluara bëhen rreshta të sheshtë titujsh, nga lart poshtë; paneli anësor i grumbullon skedat vetë sapo të mbajë dy skeda.", "no": "Hovedområdet rommer høyst to ruter: en hovedrute og ved siden av den en siderute. Hver videre deling åpnes som en fane i sideruten, og Cmd/Ctrl + Shift + Click åpner et notat der. Stablede faner blir flate tittellinjer ordnet ovenfra og ned; sideruten stabler fanene sine av seg selv så snart den rommer to faner.", "lv": "Galvenajā apgabalā ir ne vairāk kā divi paneļi: galvenais panelis un blakus tam sānu panelis. Katrs nākamais sadalījums atveras kā cilne sānu panelī, un Cmd/Ctrl + Shift + Click atver tur piezīmi. Sakrautās cilnes kļūst par plakanām virsrakstu rindām no augšas uz leju; sānu panelis pats sakrauj savas cilnes, tiklīdz tajā ir divas cilnes.", "vi": "Vùng chính chứa tối đa hai khung: một khung chính và một khung bên đặt cạnh nó. Mọi lần chia thêm đều mở thành một thẻ trong khung bên, và Cmd/Ctrl + Shift + Click mở một ghi chú tại đó. Các thẻ xếp chồng trở thành những thanh phẳng, xếp từ trên xuống dưới; khung bên tự xếp chồng khi đã chứa hai thẻ.", "he": "האזור הראשי מכיל לכל היותר שתי חלוניות: חלונית ראשית וחלונית צד לצידה. כל פיצול נוסף נפתח כלשונית בחלונית הצד, ו-Cmd/Ctrl + Shift + Click פותח שם פתק. לשוניות מוערמות הופכות לשורות כותרת שטוחות, מלמעלה למטה; חלונית הצד מערימה את לשוניותיה מעצמה ברגע שיש בה שתי לשוניות.", "ms": "Kawasan utama memuatkan paling banyak dua panel: panel utama dan panel sisi di sebelahnya. Sebarang pemisahan seterusnya dibuka sebagai tab dalam panel sisi, dan Cmd/Ctrl + Shift + Click membuka nota di situ. Tab bertindan menjadi bar rata, tersusun dari atas ke bawah; panel sisi bertindan dengan sendirinya sebaik sahaja ia memuatkan dua tab.", "id": "Area utama memuat paling banyak dua panel: panel utama dan panel samping di sebelahnya. Setiap pemisahan berikutnya terbuka sebagai tab di panel samping, dan Cmd/Ctrl + Shift + Click membuka catatan di sana. Tab bertumpuk menjadi bilah datar, tersusun dari atas ke bawah; panel samping menumpuk dengan sendirinya begitu memuat dua tab.", "fa": "ناحیهٔ اصلی حداکثر دو پنل را در خود جای می‌دهد: یک پنل اصلی و یک پنل کناری در کنار آن. هر تقسیم دیگری به‌صورت یک برگه در پنل کناری باز می‌شود، و Cmd/Ctrl + Shift + Click یادداشتی را همان‌جا باز می‌کند. برگه‌های انباشته به ردیف‌هایی تخت از عنوان‌ها، از بالا به پایین، بدل می‌شوند؛ پنل کناری به‌محض آنکه دو برگه در خود داشته باشد، خودبه‌خود برگه‌هایش را انباشته می‌کند.", "be": "Асноўная вобласць змяшчае не больш за дзве калонкі: галоўную калонку і бакавую калонку побач з ёй. Любы далейшы падзел адкрываецца як укладка ў бакавой калонцы, а Cmd/Ctrl + Shift + Click адкрывае там нататку. Укладкі, складзеныя стосам, становяцца пляскатымі радкамі загалоўкаў зверху ўніз; бакавая калонка сама складае ўкладкі ў стос, як толькі ў ёй апынаюцца дзве ўкладкі.", "ne": "मुख्य क्षेत्रमा बढीमा दुईवटा प्यानल रहन्छन्: एउटा मुख्य प्यानल र त्यसको छेउमा एउटा साइड प्यानल। त्यसपछिको कुनै पनि विभाजन साइड प्यानलमा ट्याबका रूपमा खुल्छ, र Cmd/Ctrl + Shift + Click ले त्यहाँ नोट खोल्छ। थाक लगाइएका ट्याबहरू माथिदेखि तलसम्म मिलाइएका समतल पट्टीहरू बन्छन्; साइड प्यानलमा दुईवटा ट्याब भएपछि त्यो आफैँ थाक लाग्छ।", "th": "พื้นที่หลักมีได้ไม่เกินสองแผง คือแผงหลักและแผงข้างที่อยู่ติดกัน การแยกเพิ่มเติมใด ๆ จะเปิดเป็นแท็บในแผงข้าง และ Cmd/Ctrl + Shift + Click จะเปิดโน้ตในแผงนั้น แท็บที่ซ้อนกันจะกลายเป็นแถบแบนเรียงจากบนลงล่าง ส่วนแผงข้างจะซ้อนแท็บเองเมื่อมีแท็บครบสองแท็บ", "uz": "Asosiy maydonda ko'pi bilan ikkita ustun bo'ladi: asosiy ustun va uning yonida yon ustun. Har qanday qo'shimcha bo'linish yon ustunda yorliq sifatida ochiladi, Cmd/Ctrl + Shift + Click esa qaydni o'sha yerda ochadi. Taxlangan yorliqlar yuqoridan pastga tekis sarlavha qatorlariga aylanadi; yon ustunda ikkita yorliq bo'lishi bilanoq u o'z-o'zidan taxlanadi.", "am": "ዋናው ቦታ ቢበዛ ሁለት ፓነሎችን ይይዛል፦ ዋና ፓነልና ከጎኑ የጎን ፓነል። ማንኛውም ተጨማሪ ክፍፍል በጎን ፓነሉ ውስጥ እንደ ትር ይከፈታል፤ Cmd/Ctrl + Shift + Click ደግሞ ማስታወሻን እዚያው ይከፍታል። የተደራረቡ ትሮች ከላይ ወደ ታች የተደረደሩ ጠፍጣፋ የርዕስ መስመሮች ይሆናሉ፤ የጎን ፓነሉ ሁለት ትሮችን እንደያዘ በራሱ ይደራረባል።", "sa": "मुख्यक्षेत्रे अधिकतमं द्वे फलके भवतः — मुख्यफलकं तस्य पार्श्वे पार्श्वफलकं च। प्रत्येकम् अतिरिक्तं विभाजनं पार्श्वफलके टैब्-रूपेण उद्घाट्यते, Cmd/Ctrl + Shift + Click च टिप्पणीं तत्रैव उद्घाटयति। स्तूपीकृत-टैब्-पत्राणि उपरितः अधः यावत् समतल-शीर्षकरेखाः भवन्ति; पार्श्वफलके टैब्-द्वये सति तत् स्वयमेव स्तूपीभवति।", "ga": "Bíonn dhá phainéal ar a mhéad sa phríomhlimistéar: príomhphainéal agus painéal taoibh lena ais. Osclaítear aon scoilt bhreise mar chluaisín sa phainéal taoibh, agus osclaíonn Cmd/Ctrl + Shift + Click nóta ansin. Déantar stiallacha cothroma teidil de na cluaisíní cruachta, ó bharr go bun; cruachann an painéal taoibh a chluaisíní uaidh féin a luaithe a bhíonn dhá chluaisín ann.", "ka": "მთავარი არე იტევს არაუმეტეს ორ პანელს: მთავარ პანელს და მის გვერდით გვერდით პანელს. ყოველი დამატებითი გაყოფა გვერდით პანელში ჩანართად იხსნება, ხოლო Cmd/Ctrl + Shift + Click ჩანაწერს იქვე ხსნის. დაწყობილი ჩანართები ზემოდან ქვემოთ ბრტყელ სათაურის სტრიქონებად იქცევა; გვერდითი პანელი ჩანართებს თავისით აწყობს, როგორც კი მასში ორი ჩანართი აღმოჩნდება.", "kh": "ផ្ទៃមេផ្ទុកបានយ៉ាងច្រើនពីរបន្ទះ៖ បន្ទះមេ និងបន្ទះចំហៀងនៅក្បែរវា។ ការបំបែកបន្ថែមណាមួយនឹងបើកជាផ្ទាំងក្នុងបន្ទះចំហៀង ហើយ Cmd/Ctrl + Shift + Click បើកកំណត់ចំណាំនៅទីនោះ។ ផ្ទាំងដែលដាក់ជាជង់ក្លាយជារបាររាបស្មើ តម្រៀបពីលើចុះក្រោម។ បន្ទះចំហៀងដាក់ជាជង់ដោយខ្លួនឯង នៅពេលវាមានផ្ទាំងពីរ។" },
+  "Sidebar panel width": { "zh": "侧栏窗格宽度", "ja": "サイドペインの幅", "ko": "사이드 패널 너비", "fr": "Largeur du panneau latéral", "it": "Larghezza del pannello laterale", "es": "Ancho del panel lateral", "zh-tw": "側欄窗格寬度", "de": "Breite des Seitenpanels", "pt": "Largura do painel lateral", "ru": "Ширина боковой колонки", "uk": "Ширина бічної колонки", "pl": "Szerokość panelu bocznego", "nl": "Breedte van het zijpaneel", "tr": "Kenar paneli genişliği", "pt-br": "Largura do painel lateral", "cs": "Šířka bočního sloupce", "sk": "Šírka bočného stĺpca", "da": "Sidepanelets bredde", "ar": "عرض اللوحة الجانبية", "sr": "Ширина бочног панела", "bn": "পার্শ্ব প্যানেলের প্রস্থ", "ca": "Amplada del panell lateral", "el": "Πλάτος πλευρικού πλαισίου", "ro": "Lățimea panoului lateral", "sv": "Sidopanelens bredd", "fi": "Sivupaneelin leveys", "hu": "Az oldalpanel szélessége", "sq": "Gjerësia e panelit anësor", "no": "Siderutens bredde", "lv": "Sānu paneļa platums", "vi": "Độ rộng khung bên", "he": "רוחב חלונית הצד", "ms": "Lebar panel sisi", "id": "Lebar panel samping", "fa": "پهنای پنل کناری", "be": "Шырыня бакавой калонкі", "ne": "साइड प्यानलको चौडाइ", "th": "ความกว้างของแผงข้าง", "uz": "Yon ustun kengligi", "am": "የጎን ፓነል ስፋት", "sa": "पार्श्वफलकस्य विस्तारः", "ga": "Leithead an phainéil taoibh", "ka": "გვერდითი პანელის სიგანე", "kh": "ទទឹងបន្ទះចំហៀង" },
+  "Share of the main area the sidebar panel takes when it opens, in percent. The main panel takes the rest; drag the divider to change it afterwards.": { "zh": "侧栏窗格打开时占主区域宽度的百分比。其余部分归主窗格；之后可拖动分隔线调整。", "ja": "サイドペインを開いたときにメイン領域に占める割合（パーセント）。残りはメインペインに充てられます。あとから区切り線をドラッグして変更できます。", "ko": "사이드 패널이 열릴 때 메인 영역에서 차지하는 비율(퍼센트)입니다. 나머지는 메인 패널이 차지하며, 이후에는 구분선을 끌어 바꿀 수 있습니다.", "fr": "Part de la zone principale qu'occupe le panneau latéral à son ouverture, en pourcentage. Le panneau principal occupe le reste ; faites glisser le séparateur pour la modifier ensuite.", "it": "Quota dell'area principale occupata dal pannello laterale all'apertura, in percentuale. Il pannello principale occupa il resto; trascina il divisore per modificarla in seguito.", "es": "Proporción del área principal que ocupa el panel lateral al abrirse, en porcentaje. El panel principal ocupa el resto; arrastra el divisor para cambiarla después.", "zh-tw": "側欄窗格開啟時占主區域寬度的百分比。其餘部分歸主窗格；之後可拖曳分隔線調整。", "de": "Anteil des Hauptbereichs, den das Seitenpanel beim Öffnen einnimmt, in Prozent. Das Hauptpanel erhält den Rest; durch Ziehen des Trenners lässt sich die Aufteilung danach ändern.", "pt": "Fração da área principal ocupada pelo painel lateral quando abre, em percentagem. O painel principal ocupa o resto; arraste o divisor para a alterar depois.", "ru": "Доля основной области, которую занимает боковая колонка при открытии, в процентах. Остальное занимает главная колонка; чтобы позже изменить соотношение, перетащите разделитель.", "uk": "Частка основної області, яку бічна колонка займає під час відкриття, у відсотках. Решту займає головна колонка; щоб згодом змінити співвідношення, перетягніть роздільник.", "pl": "Część obszaru głównego, którą panel boczny zajmuje w chwili otwarcia, w procentach. Resztę zajmuje panel główny; aby później zmienić ten podział, przeciągnij separator.", "nl": "Aandeel van het hoofdgebied dat het zijpaneel bij het openen inneemt, in procenten. Het hoofdpaneel neemt de rest; sleep de scheidingslijn om dit achteraf te wijzigen.", "tr": "Kenar panelinin açıldığında ana alandan aldığı pay, yüzde olarak. Geri kalanını ana panel alır; daha sonra değiştirmek için ayırıcıyı sürükleyin.", "pt-br": "Parcela da área principal que o painel lateral ocupa ao abrir, em porcentagem. O painel principal ocupa o restante; arraste o divisor para alterá-la depois.", "cs": "Podíl hlavní oblasti v procentech, který boční sloupec zabere při otevření. Zbytek připadne hlavnímu sloupci; později poměr změníte přetažením oddělovače.", "sk": "Podiel hlavnej oblasti v percentách, ktorý bočný stĺpec zaberie pri otvorení. Zvyšok pripadne hlavnému stĺpcu; neskôr pomer zmeníte potiahnutím oddeľovača.", "da": "Den andel af hovedområdet, som sidepanelet optager, når det åbnes, i procent. Hovedpanelet optager resten; træk i skillelinjen for at ændre det bagefter.", "ar": "حصّة المنطقة الرئيسية التي تشغلها اللوحة الجانبية عند فتحها، بالنسبة المئوية. وتأخذ اللوحة الرئيسية الباقي؛ اسحب الفاصل لتغييرها بعد ذلك.", "sr": "Удео главне области у процентима који бочни панел заузима при отварању. Остатак заузима главни панел; однос касније мењате превлачењем разделника.", "bn": "খোলার সময় পার্শ্ব প্যানেল প্রধান এলাকার যে অংশ নেয়, শতাংশে। বাকিটা প্রধান প্যানেল নেয়; পরে বদলাতে বিভাজক রেখাটি টেনে নিন।", "ca": "Proporció de l’àrea principal que ocupa el panell lateral quan s’obre, en percentatge. El panell principal ocupa la resta; arrossega el separador per canviar-la després.", "el": "Το μερίδιο της κύριας περιοχής, επί τοις εκατό, που καταλαμβάνει το πλευρικό πλαίσιο όταν ανοίγει. Το κύριο πλαίσιο παίρνει το υπόλοιπο· σύρετε τη διαχωριστική γραμμή για να το αλλάξετε έπειτα.", "ro": "Partea din zona principală pe care o ocupă panoul lateral la deschidere, în procente. Panoul principal ocupă restul; trageți separatorul pentru a o modifica ulterior.", "sv": "Den andel av huvudområdet som sidopanelen tar upp när den öppnas, i procent. Huvudpanelen tar resten; dra i avdelaren för att ändra det efteråt.", "fi": "Prosenttiosuus pääalueesta, jonka sivupaneeli vie avautuessaan. Pääpaneeli saa loput; voit muuttaa jakoa myöhemmin vetämällä erotinta.", "hu": "A fő terület százalékban megadott része, amelyet az oldalpanel megnyitáskor elfoglal. A többi a fő panelé; az arányt később az elválasztó húzásával módosíthatja.", "sq": "Pjesa e zonës kryesore që zë paneli anësor kur hapet, në përqindje. Pjesën tjetër e zë paneli kryesor; tërhiqni ndarësin për ta ndryshuar më pas.", "no": "Andelen av hovedområdet, i prosent, som sideruten tar når den åpnes. Hovedruten får resten; dra skillelinjen for å endre fordelingen senere.", "lv": "Galvenā apgabala daļa procentos, ko sānu panelis aizņem, kad tiek atvērts. Pārējo aizņem galvenais panelis; vēlāk attiecību var mainīt, velkot atdalītāju.", "vi": "Tỉ lệ phần trăm của vùng chính mà khung bên chiếm khi mở ra. Khung chính chiếm phần còn lại; sau đó có thể kéo đường phân cách để thay đổi.", "he": "החלק מהאזור הראשי שחלונית הצד תופסת כשהיא נפתחת, באחוזים. החלונית הראשית תופסת את השאר; אפשר לגרור את המפריד כדי לשנות זאת לאחר מכן.", "ms": "Bahagian kawasan utama yang diambil oleh panel sisi apabila dibuka, dalam peratus. Panel utama mengambil bakinya; seret pembahagi untuk mengubahnya kemudian.", "id": "Bagian area utama yang diambil panel samping saat dibuka, dalam persen. Panel utama mengambil sisanya; seret pembatas untuk mengubahnya sesudahnya.", "fa": "سهمی از ناحیهٔ اصلی که پنل کناری هنگام باز شدن می‌گیرد، به درصد. پنل اصلی باقی‌مانده را می‌گیرد؛ برای تغییر آن در ادامه، جداکننده را بکشید.", "be": "Доля асноўнай вобласці, якую бакавая калонка займае пры адкрыцці, у працэнтах. Астатняе займае галоўная калонка; каб пазней змяніць суадносіны, перацягніце раздзяляльнік.", "ne": "खुल्दा साइड प्यानलले लिने मुख्य क्षेत्रको भाग, प्रतिशतमा। बाँकी भाग मुख्य प्यानलले लिन्छ; पछि परिवर्तन गर्न विभाजक रेखा तान्नुहोस्।", "th": "สัดส่วนของพื้นที่หลักที่แผงข้างใช้เมื่อเปิดขึ้น เป็นเปอร์เซ็นต์ แผงหลักใช้ส่วนที่เหลือ หลังจากนั้นลากเส้นแบ่งเพื่อปรับได้", "uz": "Yon ustun ochilganda asosiy maydondan egallaydigan ulush, foizda. Qolganini asosiy ustun egallaydi; keyinroq o'zgartirish uchun ajratgichni torting.", "am": "የጎን ፓነሉ ሲከፈት ከዋናው ቦታ የሚወስደው ድርሻ፣ በመቶኛ። ቀሪውን ዋናው ፓነል ይወስዳል፤ በኋላ ለመቀየር መለያውን ይጎትቱ።", "sa": "उद्घाटनसमये पार्श्वफलकं मुख्यक्षेत्रस्य यम् अंशं गृह्णाति, सः प्रतिशतेन। शेषं मुख्यफलकं गृह्णाति; पश्चात् परिवर्तयितुं विभाजकरेखां कर्षतु।", "ga": "An sciar den phríomhlimistéar a thógann an painéal taoibh nuair a osclaítear é, mar chéatadán. Tógann an príomhphainéal an chuid eile; tarraing an deighilteoir chun é a athrú ina dhiaidh sin.", "ka": "მთავარი არის წილი, რომელსაც გვერდითი პანელი გახსნისას იკავებს, პროცენტებში. დანარჩენს მთავარი პანელი იკავებს; შემდგომ შესაცვლელად გადაათრიეთ გამყოფი.", "kh": "ភាគរយនៃផ្ទៃមេដែលបន្ទះចំហៀងប្រើ នៅពេលវាបើក។ បន្ទះមេប្រើផ្នែកដែលនៅសល់។ ក្រោយមក អូសបន្ទាត់ខណ្ឌដើម្បីផ្លាស់ប្ដូរ។" },
+  "Hotkey for hiding both sidebars": { "zh": "隐藏两侧侧边栏的快捷键", "ja": "両サイドバーを隠すホットキー", "ko": "양쪽 사이드바를 숨기는 단축키", "fr": "Raccourci clavier pour masquer les deux barres latérales", "it": "Scorciatoia per nascondere entrambe le barre laterali", "es": "Atajo de teclado para ocultar ambas barras laterales", "zh-tw": "隱藏兩側側邊欄的快捷鍵", "de": "Tastenkürzel zum Ausblenden beider Seitenleisten", "pt": "Atalho de teclado para ocultar ambas as barras laterais", "ru": "Горячая клавиша для скрытия обеих боковых панелей", "uk": "Гаряча клавіша для приховування обох бічних панелей", "pl": "Skrót klawiszowy do ukrywania obu pasków bocznych", "nl": "Sneltoets om beide zijbalken te verbergen", "tr": "İki kenar çubuğunu da gizleme kısayol tuşu", "pt-br": "Atalho para ocultar as duas barras laterais", "cs": "Klávesová zkratka pro skrytí obou postranních panelů", "sk": "Klávesová skratka na skrytie oboch bočných panelov", "da": "Genvejstast til at skjule begge sidebjælker", "ar": "مفتاح اختصار لإخفاء الشريطين الجانبيين كليهما", "sr": "Пречица за скривање обе бочне траке", "bn": "দুটি সাইডবার লুকানোর হটকি", "ca": "Drecera per amagar les dues barres laterals", "el": "Πλήκτρο συντόμευσης για την απόκρυψη και των δύο πλευρικών στηλών", "ro": "Tastă rapidă pentru ascunderea ambelor bare laterale", "sv": "Kortkommando för att dölja båda sidofälten", "fi": "Pikanäppäin molempien sivupalkkien piilottamiseen", "hu": "Gyorsbillentyű mindkét oldalsáv elrejtéséhez", "sq": "Tast i shpejtë për fshehjen e të dy shiritave anësorë", "no": "Hurtigtast for å skjule begge sidefeltene", "lv": "Karstais taustiņš abu sānjoslu paslēpšanai", "vi": "Phím tắt ẩn cả hai thanh bên", "he": "מקש קיצור להסתרת שני סרגלי הצד", "ms": "Kekunci pintas untuk menyembunyikan kedua-dua bar sisi", "id": "Pintasan untuk menyembunyikan kedua bilah sisi", "fa": "کلید میانبر برای پنهان‌کردن هر دو نوار کناری", "be": "Гарачая клавіша для хавання абедзвюх бакавых панэляў", "ne": "दुवै साइडबार लुकाउने हटकी", "th": "ปุ่มลัดสำหรับซ่อนแถบด้านข้างทั้งสอง", "uz": "Ikkala yon panelni yashirish uchun tezkor tugma", "am": "ሁለቱንም የጎን አሞሌዎች ለመደበቅ አቋራጭ ቁልፍ", "sa": "उभयोः पार्श्वपट्टिकयोः गोपनाय शीघ्रकुञ्जी", "ga": "Aicearra chun an dá bharra taoibh a fholú", "ka": "ცხელი კლავიში ორივე გვერდითი ზოლის დასამალად", "kh": "គ្រាប់ចុចកាត់សម្រាប់លាក់របារចំហៀងទាំងពីរ" },
+  "Bind a key to the command 'Toggle left and right sidebars', which hides Obsidian's left and right sidebars and brings them back.": { "zh": "为命令“切换左右侧边栏”绑定按键，用于隐藏并恢复 Obsidian 的左右侧边栏。", "ja": "コマンド「左右のサイドバーを切り替え」にキーを割り当てます。このコマンドは Obsidian の左右のサイドバーを隠し、また元に戻します。", "ko": "'왼쪽 및 오른쪽 사이드바 토글' 명령어에 키를 지정합니다. 이 명령어는 Obsidian의 왼쪽과 오른쪽 사이드바를 숨기고 다시 표시합니다.", "fr": "Associez une touche à la commande « Afficher ou masquer les barres latérales gauche et droite », qui masque les barres latérales gauche et droite d'Obsidian puis les rétablit.", "it": "Assegna un tasto al comando «Mostra o nascondi le barre laterali sinistra e destra», che nasconde le barre laterali sinistra e destra di Obsidian e poi le ripristina.", "es": "Asigna una tecla al comando «Mostrar u ocultar las barras laterales izquierda y derecha», que oculta las barras laterales izquierda y derecha de Obsidian y las vuelve a mostrar.", "zh-tw": "為命令「切換左右側邊欄」綁定按鍵，用於隱藏並恢復 Obsidian 的左右側邊欄。", "de": "Belegt den Befehl „Linke und rechte Seitenleiste ein-/ausblenden“ mit einer Taste; der Befehl blendet Obsidians linke und rechte Seitenleiste aus und wieder ein.", "pt": "Associe uma tecla ao comando «Mostrar ou ocultar as barras laterais esquerda e direita», que oculta as barras laterais esquerda e direita do Obsidian e as volta a mostrar.", "ru": "Назначьте клавишу команде «Переключить левую и правую боковые панели», которая скрывает левую и правую боковые панели Obsidian и возвращает их.", "uk": "Призначте клавішу команді «Перемкнути ліву та праву бічні панелі», яка приховує ліву та праву бічні панелі Obsidian і повертає їх.", "pl": "Przypisz klawisz do polecenia „Przełącz lewy i prawy pasek boczny”, które ukrywa lewy i prawy pasek boczny Obsidian i przywraca je.", "nl": "Koppel een toets aan het commando ‘Linker- en rechterzijbalk tonen/verbergen’, dat de linker- en rechterzijbalk van Obsidian verbergt en weer terugbrengt.", "tr": "“Sol ve sağ kenar çubuklarını aç/kapat” komutuna bir tuş atayın; bu komut Obsidian'ın sol ve sağ kenar çubuklarını gizler ve geri getirir.", "pt-br": "Atribua uma tecla ao comando “Alternar as barras laterais esquerda e direita”, que oculta as barras laterais esquerda e direita do Obsidian e as traz de volta.", "cs": "Přiřaďte klávesu příkazu „Přepnout levý a pravý postranní panel“, který skrývá a znovu zobrazuje levý a pravý postranní panel Obsidianu.", "sk": "Priraďte kláves príkazu „Prepnúť ľavý a pravý bočný panel“, ktorý skrýva a znova zobrazuje ľavý a pravý bočný panel Obsidianu.", "da": "Tildel en tast til kommandoen »Vis/skjul venstre og højre sidebjælke«, som skjuler Obsidians venstre og højre sidebjælke og viser dem igen.", "ar": "اربط مفتاحًا بالأمر «تبديل الشريطين الجانبيين الأيسر والأيمن»، الذي يُخفي الشريطين الجانبيين الأيسر والأيمن في Obsidian ثم يعيدهما.", "sr": "Доделите тастер наредби „Укључи или искључи леву и десну бочну траку“, која скрива леву и десну бочну траку Obsidian-а и враћа их.", "bn": "‘বাম ও ডান সাইডবার টগল করুন’ কমান্ডে একটি কী নির্ধারণ করুন; কমান্ডটি Obsidian-এর বাম ও ডান সাইডবার লুকায় এবং আবার ফিরিয়ে আনে।", "ca": "Assigna una tecla a l’ordre «Mostra o amaga les barres laterals esquerra i dreta», que amaga les barres laterals esquerra i dreta d’Obsidian i les torna a mostrar.", "el": "Αντιστοιχίστε ένα πλήκτρο στην εντολή «Εναλλαγή αριστερής και δεξιάς πλευρικής στήλης», η οποία κρύβει την αριστερή και τη δεξιά πλευρική στήλη του Obsidian και τις επαναφέρει.", "ro": "Atribuiți o tastă comenzii „Comută barele laterale din stânga și din dreapta”, care ascunde barele laterale din stânga și din dreapta ale Obsidian și apoi le readuce.", "sv": "Tilldela en tangent till kommandot ”Visa/dölj vänster och höger sidofält”, som döljer Obsidians vänstra och högra sidofält och tar fram dem igen.", "fi": "Määritä näppäin komennolle ”Näytä tai piilota vasen ja oikea sivupalkki”, joka piilottaa Obsidianin vasemman ja oikean sivupalkin ja tuo ne takaisin.", "hu": "Rendeljen billentyűt a „Bal és jobb oldalsáv be- és kikapcsolása” parancshoz, amely elrejti, majd visszahozza az Obsidian bal és jobb oldalsávját.", "sq": "Caktoni një tast për komandën «Shfaq/fshih shiritat anësorë majtas dhe djathtas», e cila fsheh shiritat anësorë të majtë dhe të djathtë të Obsidian dhe i rikthen.", "no": "Knytt en tast til kommandoen «Vis eller skjul venstre og høyre sidefelt», som skjuler Obsidians venstre og høyre sidefelt og henter dem fram igjen.", "lv": "Piesaistiet taustiņu komandai „Pārslēgt kreiso un labo sānjoslu”, kas paslēpj Obsidian kreiso un labo sānjoslu un atjauno tās.", "vi": "Gán một phím cho lệnh “Bật/tắt thanh bên trái và phải”, lệnh này ẩn thanh bên trái và phải của Obsidian rồi hiện lại chúng.", "he": "הקצאת מקש לפקודה \"הצגה או הסתרה של סרגלי הצד השמאלי והימני\", המסתירה את סרגלי הצד השמאלי והימני של Obsidian ומחזירה אותם.", "ms": "Tetapkan kekunci bagi arahan “Togol bar sisi kiri dan kanan”, yang menyembunyikan bar sisi kiri dan kanan Obsidian lalu memaparkannya semula.", "id": "Tetapkan tombol untuk perintah “Alihkan bilah sisi kiri dan kanan”, yang menyembunyikan bilah sisi kiri dan kanan Obsidian lalu menampilkannya kembali.", "fa": "کلیدی را به فرمان «نمایش یا پنهان‌کردن نوارهای کناری چپ و راست» اختصاص دهید؛ این فرمان نوارهای کناری چپ و راست Obsidian را پنهان می‌کند و دوباره بازمی‌گرداند.", "be": "Прызначце клавішу камандзе «Пераключыць левую і правую бакавыя панэлі», якая хавае левую і правую бакавыя панэлі Obsidian і вяртае іх.", "ne": "‘बायाँ र दायाँ साइडबार टगल गर्नुहोस्’ आदेशमा एउटा कुञ्जी तोक्नुहोस्; यो आदेशले Obsidian का बायाँ र दायाँ साइडबार लुकाउँछ र फेरि देखाउँछ।", "th": "กำหนดปุ่มให้คำสั่ง “สลับแถบด้านข้างซ้ายและขวา” ซึ่งซ่อนแถบด้านข้างซ้ายและขวาของ Obsidian และนำกลับมาแสดง", "uz": "«Chap va o'ng yon panellarni ko'rsatish/yashirish» buyrug'iga tugma biriktiring; bu buyruq Obsidian'ning chap va o'ng yon panellarini yashiradi va qaytaradi.", "am": "ለ«የግራና የቀኝ የጎን አሞሌዎችን አሳይ/ደብቅ» ትእዛዝ ቁልፍ ይመድቡ፤ ይህ ትእዛዝ የObsidianን የግራና የቀኝ የጎን አሞሌዎች ይደብቃል፣ መልሶም ያመጣቸዋል።", "sa": "'वामदक्षिणपार्श्वपट्टिकयोः प्रदर्शनं गोपनं च' इति आदेशाय कुञ्जीं योजयतु; अयम् आदेशः Obsidian-इत्यस्य वामदक्षिणपार्श्वपट्टिके गोपयति पुनश्च प्रत्यानयति।", "ga": "Ceangail eochair leis an ordú 'Scoránaigh na barraí taoibh ar chlé agus ar dheis', a fholaíonn barraí taoibh Obsidian ar chlé agus ar dheis agus a thugann ar ais iad.", "ka": "მიაბით კლავიში ბრძანებას „მარცხენა და მარჯვენა გვერდითი ზოლების ჩვენება/დამალვა“, რომელიც მალავს Obsidian-ის მარცხენა და მარჯვენა გვერდით ზოლებს და აბრუნებს მათ.", "kh": "ភ្ជាប់គ្រាប់ចុចមួយទៅនឹងពាក្យបញ្ជា «បិទ/បើករបារចំហៀងឆ្វេង និងស្ដាំ» ដែលលាក់របារចំហៀងឆ្វេង និងស្ដាំរបស់ Obsidian ហើយនាំវាត្រឡប់មកវិញ។" },
+  "Set hotkey": { "zh": "设置快捷键", "ja": "ホットキーを設定", "ko": "단축키 설정", "fr": "Définir le raccourci", "it": "Imposta scorciatoia", "es": "Asignar atajo", "zh-tw": "設定快捷鍵", "de": "Tastenkürzel festlegen", "pt": "Definir atalho", "ru": "Назначить горячую клавишу", "uk": "Призначити гарячу клавішу", "pl": "Ustaw skrót klawiszowy", "nl": "Sneltoets instellen", "tr": "Kısayol tuşu ata", "pt-br": "Definir atalho", "cs": "Nastavit klávesovou zkratku", "sk": "Nastaviť klávesovú skratku", "da": "Angiv genvejstast", "ar": "تعيين مفتاح اختصار", "sr": "Постави пречицу", "bn": "হটকি সেট করুন", "ca": "Defineix la drecera", "el": "Ορισμός πλήκτρου συντόμευσης", "ro": "Setează tasta rapidă", "sv": "Ange kortkommando", "fi": "Aseta pikanäppäin", "hu": "Gyorsbillentyű beállítása", "sq": "Cakto tastin e shpejtë", "no": "Angi hurtigtast", "lv": "Iestatīt karsto taustiņu", "vi": "Đặt phím tắt", "he": "הגדרת מקש קיצור", "ms": "Tetapkan kekunci pintas", "id": "Atur pintasan", "fa": "تعیین کلید میانبر", "be": "Прызначыць гарачую клавішу", "ne": "हटकी सेट गर्नुहोस्", "th": "ตั้งปุ่มลัด", "uz": "Tezkor tugmani belgilash", "am": "አቋራጭ ቁልፍ አዘጋጅ", "sa": "शीघ्रकुञ्जीं निर्धारयतु", "ga": "Socraigh aicearra", "ka": "ცხელი კლავიშის მინიჭება", "kh": "កំណត់គ្រាប់ចុចកាត់" }
+};
+// TUFTE-L10N:END roam
+// Locale resolution: exact Obsidian language tag first ("zh-tw"), then the
+// base language ("zh-cn" → "zh"), then the English literal itself. Generated
+// dict keys are lowercased; so is the localStorage tag before lookup.
+function tt(s) {
+  try {
+    var l = String(window.localStorage.getItem("language") || "").toLowerCase();
+    if (!l) return s;
+    var row = Object.prototype.hasOwnProperty.call(TUFTE_L10N, s) ? TUFTE_L10N[s] : null;
+    if (!row) return s;
+    if (row[l] != null) return row[l];
+    var base = l.split("-")[0];
+    if (base !== l && row[base] != null) return row[base];
+  } catch (e) {}
+  return s;
+}
+
+/* ============================================================================
+   Roam Research Sidebar Mode — a two-panel main area for the Tufte vault.
+
+   With the module on, Obsidian's main area (the root split) behaves like
+   Roam Research's page-plus-sidebar:
+
+     1. TWO PANELS. The root holds at most two tab groups side by side: the
+        MAIN panel (the first) and the SIDEBAR panel (the second). The first
+        split creates the sidebar panel at a set share of the width (40% by
+        default, so main : sidebar = 6 : 4); every later split request —
+        Split right, Split down, a tab dragged to an edge, Mod+Alt+Click —
+        lands as a tab in the sidebar panel instead of a third group. A
+        layout that already holds more is folded into the two panels.
+     2. ONE COMMAND hides Obsidian's own left and right sidebars and brings
+        back the ones it hid. No default hotkey; the settings row opens the
+        Hotkeys page at the command.
+     3. Mod+Shift+Click on anything that opens a note — a link, a file
+        explorer row, a search result — opens it as a new tab in the sidebar
+        panel (stock Obsidian treats it as Mod+Click).
+     4. FLAT STACKS. "Stack tabs" draws each tab's title as a flat bar, the
+        bars running top to bottom with the open page between them, instead
+        of Obsidian's side-by-side sliding panes. The sidebar panel stacks on
+        its own once it holds two tabs; a stack the reader undoes is left
+        alone (remembered across sessions, by the tab group's id) until the
+        panel empties to one tab, and only stacks the module made are undone
+        when the mode goes off. A click on the OPEN page's own bar folds it
+        (no pane shown, activity handed to the other panel); a second click,
+        or choosing another bar, opens a page again.
+
+     5. HIDING THE SIDEBAR PANEL. A button at the far end of the main
+        panel's tab strip (and a command) takes the sidebar panel out of
+        the layout and brings it back; its tabs are kept, not closed. It
+        comes back by itself when something opens in it or one of its
+        pages is activated. With no sidebar panel yet, the button opens one.
+
+   HOW. Obsidian's public API has no seam for any of this, so the module
+   wraps a handful of INTERNAL methods (verified against Obsidian 1.15.1):
+
+     Workspace.prototype.splitLeaf            every split funnels through it
+     Workspace.prototype.getLeaf              where a click's new pane is chosen
+     Keymap.isModEvent (static)               what a modified click means
+     WorkspaceTabs.prototype.updateSlidingTabs / onContainerScroll /
+       scrollIntoView / getTabInsertLocation  the stacked-tab layout
+     Workspace.prototype.updateFrameless      where the corner controls go
+
+   Each wrap is feature-detected: a missing method switches that one
+   behaviour off (with a console note) and leaves the rest working. Every
+   wrap is undone on unload; if another plugin has wrapped the same method
+   after us, ours stays in place as an inert pass-through rather than
+   cutting theirs out of the chain. Phones have neither splits nor stacked
+   tabs in Obsidian, so there only the sidebars command applies.
+
+   The flat stack itself is CSS (styles.css, scoped to the body class
+   below): a column flexbox in which only the current tab's pane is laid
+   out. The wrapped layout methods merely stop Obsidian's horizontal
+   bookkeeping (sticky offsets, off-screen hiding by scrollLeft) from
+   fighting it.
+   ============================================================================ */
+
+const MODE_CLASS = "tufte-roam-sidebar-mode";
+const COMMAND_ID = "toggle-sidebars";
+const PANEL_COMMAND_ID = "toggle-sidebar-panel";
+// On the sidebar panel's own element while the reader has it hidden.
+const HIDDEN_CLASS = "tufte-roam-panel-hidden";
+// The module's button in the main panel's tab strip.
+const TOGGLE_CLASS = "tufte-roam-panel-toggle";
+const DEFAULT_SETTINGS = { sidebarWidth: 40 };
+const WIDTH_MIN = 20;
+const WIDTH_MAX = 60;
+const WIDTH_STEP = 5;
+// How long a Mod+Shift click stays "armed" for the getLeaf() that follows it.
+// Most handlers call the two back to back, but the editor opens a clicked
+// link from a 100 ms timer (app.js, triggerClickableToken), so the arming
+// has to outlive the click. What ends it early: the first getLeaf() of any
+// kind, or the start of a new gesture (a mouse press that is not the second
+// press of a double-click, or a key that is not a held modifier) — so a
+// click that opened no note cannot steer a later, unrelated new tab into
+// the sidebar panel.
+const ARM_WINDOW_MS = 400;
+const ARMING_EVENTS = {
+  click: 1, auxclick: 1, dblclick: 1, mousedown: 1, mouseup: 1,
+  pointerdown: 1, pointerup: 1, touchend: 1
+};
+const MODIFIER_KEYS = { Control: 1, Shift: 1, Meta: 1, Alt: 1, AltGraph: 1, OS: 1 };
+// How many tab-group ids to remember per list (see autoStack).
+const STACK_MEMORY = 50;
+
+const INTRO =
+  "The main area holds at most two panels: a main panel and a sidebar panel beside it. " +
+  "Any further split opens as a tab in the sidebar panel, and Cmd/Ctrl + Shift + Click " +
+  "opens a note there. Stacked tabs become flat bars, top to bottom; the sidebar panel " +
+  "stacks on its own once it holds two tabs.";
+
+function clampWidth(v) {
+  const n = Number(v);
+  if (!isFinite(n)) return DEFAULT_SETTINGS.sidebarWidth;
+  return Math.min(WIDTH_MAX, Math.max(WIDTH_MIN, n));
+}
+
+// The object in obj's prototype chain that actually owns method `name`.
+function ownerOf(obj, name) {
+  let o = obj;
+  while (o && !Object.prototype.hasOwnProperty.call(o, name)) o = Object.getPrototypeOf(o);
+  return o && typeof o[name] === "function" ? o : null;
+}
+
+// Wrap owner[name]. `factory(callOriginal)` returns the replacement, where
+// callOriginal(self, args) runs the method being wrapped. Returns an undo
+// function, or null when there is nothing to wrap.
+function wrapMethod(owner, name, factory) {
+  if (!owner || typeof owner[name] !== "function") return null;
+  const original = owner[name];
+  const hadOwn = Object.prototype.hasOwnProperty.call(owner, name);
+  let active = true;
+  const replacement = factory(function (self, args) {
+    return original.apply(self, args);
+  });
+  const wrapped = function () {
+    return active ? replacement.apply(this, arguments) : original.apply(this, arguments);
+  };
+  owner[name] = wrapped;
+  return function undo() {
+    active = false;
+    // Only unhook if we are still the outermost wrap; otherwise stay as a
+    // pass-through so a later wrapper's chain is not broken.
+    if (owner[name] === wrapped) {
+      if (hadOwn) owner[name] = original;
+      else delete owner[name];
+    }
+  };
+}
+
+function isModShift(evt) {
+  if (!evt || !evt.shiftKey || evt.altKey) return false;
+  const K = obsidian.Keymap;
+  if (K && typeof K.isModifier === "function") return !!K.isModifier(evt, "Mod");
+  return !!(evt.metaKey || evt.ctrlKey);
+}
+
+module.exports = class TufteRoamSidebarPlugin extends Plugin {
+  async onload() {
+    this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+    this.settings.sidebarWidth = clampWidth(this.settings.sidebarWidth);
+
+    this.undos = [];
+    this.features = { cap: false, click: false, stack: false };
+    this.flatActive = false;
+    this.armedAt = 0;
+    this.enforcing = false;
+    this.foldGaveUpOn = null;
+    this.enforceTimer = null;
+    this.hiddenSides = null;
+    this.wasStacked = new WeakMap();
+    this.autoStacked = new WeakSet();
+    this.leftAlone = new WeakSet();
+    this.folded = new WeakMap(); // tab group → its current leaf, when folded
+    this.barClick = null;
+    this.lastActive = null;
+    this.toggleEl = null;
+    this.corner = null;
+    this.cornerHook = false;
+
+    this.addCommand({
+      id: COMMAND_ID,
+      name: tt("Toggle left and right sidebars"),
+      icon: "lucide-sidebar",
+      callback: () => this.toggleSidebars()
+    });
+    this.addSettingTab(new RoamSidebarSettingTab(this.app, this));
+
+    if (!this.panelsSupported()) return;
+    this.installHooks();
+    this.addCommand({
+      id: PANEL_COMMAND_ID,
+      name: tt("Toggle sidebar panel"),
+      icon: "lucide-panel-right",
+      callback: () => this.togglePanel()
+    });
+
+    const ws = this.app.workspace;
+    if (this.features.click) {
+      // A new gesture cancels an arming nothing consumed. Both listeners
+      // only clear a number: they never stop or prevent the event.
+      this.registerDomEvent(
+        document,
+        "mousedown",
+        (evt) => {
+          if (!(evt.detail > 1)) this.armedAt = 0;
+        },
+        { capture: true }
+      );
+      this.registerDomEvent(
+        document,
+        "keydown",
+        (evt) => {
+          if (!evt.repeat && MODIFIER_KEYS[evt.key] !== 1) this.armedAt = 0;
+        },
+        { capture: true }
+      );
+    }
+    if (this.features.stack) {
+      // Folding: Obsidian's own handler (delegated on the tab group) selects
+      // and activates the clicked tab, and cannot tell a click on the tab
+      // that is already current from any other re-activation. So the click
+      // is read twice here, both times without touching the event: on the
+      // way down, to note whether the bar was the current tab's BEFORE
+      // Obsidian acted; on the way up, after it, to fold or unfold.
+      this.registerDomEvent(document, "click", (evt) => this.noteBarClick(evt), { capture: true });
+      this.registerDomEvent(document, "click", (evt) => this.finishBarClick(evt));
+    }
+    // A page that is out of sight — folded, or in the hidden sidebar panel —
+    // and becomes the active one some other way (a keyboard move between
+    // panels) is brought back: nobody should end up typing into a pane they
+    // cannot see.
+    this.lastActive = ws.activeLeaf || null;
+    this.registerEvent(ws.on("active-leaf-change", (leaf) => this.onActiveLeaf(leaf)));
+    this.registerEvent(ws.on("layout-change", () => this.scheduleEnforce()));
+    ws.onLayoutReady(() => {
+      if (!this.undos) return; // unloaded before the layout was ready
+      if (this.features.stack) {
+        this.flatActive = true;
+        document.body.classList.add(MODE_CLASS);
+      }
+      this.enforce();
+      this.refreshStacks();
+    });
+  }
+
+  onunload() {
+    if (this.enforceTimer != null) {
+      window.clearTimeout(this.enforceTimer);
+      this.enforceTimer = null;
+    }
+    const wasFlat = this.flatActive;
+    this.flatActive = false;
+    if (wasFlat) document.body.classList.remove(MODE_CLASS);
+
+    // Panels the module stacked on its own go back to ordinary tabs; a
+    // stack the reader chose stays, and returns to Obsidian's own layout.
+    // "Ours" is forgotten either way: the next load decides afresh.
+    let groups = [];
+    try {
+      groups = this.rootGroups();
+      let dirty = false;
+      for (const g of groups) {
+        if (this.isOurStack(g) && g.isStacked && typeof g.setStacked === "function") {
+          g.setStacked(false);
+        }
+        if (this.setMark("ours", g, false)) dirty = true;
+      }
+      if (dirty) this.saveSoon();
+    } catch (e) {
+      console.error("Roam Research Sidebar Mode: could not unstack on unload", e);
+    }
+
+    // A hidden sidebar panel shows again while the module is away (that it
+    // was hidden stays on record for the next load); the button goes, and
+    // Obsidian's corner controls return to where it keeps them.
+    try {
+      this.releaseCorner();
+      for (const g of groups) {
+        if (g.containerEl) g.containerEl.classList.remove(HIDDEN_CLASS);
+      }
+      this.removeToggle();
+    } catch (e) {
+      console.error("Roam Research Sidebar Mode: could not restore the sidebar panel", e);
+    }
+
+    const undos = this.undos || [];
+    this.undos = null;
+    for (let i = undos.length - 1; i >= 0; i--) {
+      try {
+        undos[i]();
+      } catch (e) {
+        console.error("Roam Research Sidebar Mode: could not restore a hook", e);
+      }
+    }
+
+    try {
+      const ws = this.app.workspace;
+      if (ws && typeof ws.updateFrameless === "function") ws.updateFrameless();
+      if (ws && typeof ws.requestResize === "function") ws.requestResize();
+    } catch (e) {
+      console.error("Roam Research Sidebar Mode: could not restore the corner controls", e);
+    }
+
+    if (wasFlat) {
+      // Hand every group back to Obsidian's own layout: no pane keeps the
+      // "hidden" mark the flat stack gave it, and a group that is still
+      // stacked (the reader's choice) is laid out sideways again.
+      for (const g of groups) {
+        try {
+          for (const leaf of g.children) {
+            if (leaf.containerEl) leaf.containerEl.classList.remove("is-hidden");
+          }
+          if (!g.isStacked) continue;
+          if (typeof g.updateSlidingTabs === "function") g.updateSlidingTabs();
+          if (typeof g.scrollIntoView === "function") g.scrollIntoView(g.currentTab);
+        } catch (e) {
+          console.error("Roam Research Sidebar Mode: could not restore a stack", e);
+        }
+      }
+    }
+  }
+
+  // ── What this Obsidian can do ──────────────────────────────────────────
+
+  panelsSupported() {
+    const ws = this.app && this.app.workspace;
+    if (!ws || !ws.rootSplit || !Array.isArray(ws.rootSplit.children)) return false;
+    if (obsidian.Platform && obsidian.Platform.isPhone) return false;
+    return true;
+  }
+
+  installHooks() {
+    const plugin = this;
+    const ws = this.app.workspace;
+    const note = (what) =>
+      console.warn(
+        "Roam Research Sidebar Mode: " + what + " is unavailable in this version of Obsidian; that part of the mode is off."
+      );
+    const add = (undo) => {
+      if (undo) this.undos.push(undo);
+      return !!undo;
+    };
+
+    // 1 · the two-panel cap
+    const splitOwner = ownerOf(ws, "splitLeaf");
+    if (splitOwner && typeof ws.rootSplit.insertChild === "function") {
+      this.features.cap = add(
+        wrapMethod(splitOwner, "splitLeaf", (callOriginal) =>
+          function (target, incoming, direction, before) {
+            if (this !== ws || !plugin.isRootItem(target)) return callOriginal(this, arguments);
+            const groups = plugin.rootGroups();
+            if (groups.length >= 2) {
+              if (!incoming || plugin.isTabs(incoming)) {
+                // Not a leaf: let Obsidian do it and fold afterwards.
+                const result = callOriginal(this, arguments);
+                plugin.scheduleEnforce();
+                return result;
+              }
+              plugin.adopt(groups[1], incoming);
+              return undefined;
+            }
+            // One panel so far: this split creates the sidebar panel. It is
+            // always a column; left/right is honoured, up/down is not.
+            const result = callOriginal(this, [
+              target,
+              incoming,
+              "vertical",
+              direction === "horizontal" ? false : !!before
+            ]);
+            plugin.applyRatio();
+            return result;
+          }
+        )
+      );
+    }
+    if (!this.features.cap) note("the two-panel limit");
+
+    // 3 · Mod+Shift+Click → the sidebar panel
+    const K = obsidian.Keymap;
+    const leafOwner = ownerOf(ws, "getLeaf");
+    if (
+      K &&
+      typeof K.isModEvent === "function" &&
+      leafOwner &&
+      typeof ws.createLeafInTabGroup === "function" &&
+      typeof ws.createLeafBySplit === "function"
+    ) {
+      const a = wrapMethod(K, "isModEvent", (callOriginal) =>
+        function (evt) {
+          const result = callOriginal(this, arguments);
+          if (result === "tab" && evt && ARMING_EVENTS[evt.type] === 1 && isModShift(evt)) {
+            plugin.armedAt = Date.now();
+          }
+          return result;
+        }
+      );
+      const b = wrapMethod(leafOwner, "getLeaf", (callOriginal) =>
+        function (newLeaf) {
+          // Any getLeaf() spends the arming, so a click that ends up asking
+          // for something else cannot leak into a later, unrelated call.
+          const armed = this === ws && plugin.takeArmed();
+          if (armed && (newLeaf === "tab" || newLeaf === true)) {
+            const leaf = plugin.openInSidebar();
+            if (leaf) return leaf;
+          }
+          return callOriginal(this, arguments);
+        }
+      );
+      if (a && b) {
+        this.undos.push(a, b);
+        this.features.click = true;
+      } else {
+        if (a) a();
+        if (b) b();
+      }
+    }
+    if (!this.features.click) note("Cmd/Ctrl + Shift + Click");
+
+    // 4 · flat stacks
+    const Tabs = obsidian.WorkspaceTabs;
+    const proto = Tabs && Tabs.prototype;
+    if (
+      proto &&
+      typeof proto.updateSlidingTabs === "function" &&
+      typeof proto.onContainerScroll === "function" &&
+      typeof proto.scrollIntoView === "function" &&
+      typeof proto.setStacked === "function"
+    ) {
+      const flatOr = (callOriginal) =>
+        function () {
+          if (plugin.isFlat(this)) {
+            plugin.applyFlat(this);
+            return undefined;
+          }
+          plugin.dropFold(this); // no longer a flat stack: nothing stays folded
+          return callOriginal(this, arguments);
+        };
+      const u1 = wrapMethod(ownerOf(proto, "updateSlidingTabs"), "updateSlidingTabs", flatOr);
+      const u2 = wrapMethod(ownerOf(proto, "onContainerScroll"), "onContainerScroll", flatOr);
+      const u3 = wrapMethod(ownerOf(proto, "scrollIntoView"), "scrollIntoView", flatOr);
+      if (u1 && u2 && u3) {
+        this.undos.push(u1, u2, u3);
+        this.features.stack = true;
+        // Dropping a tab into a flat stack: place it by height, not by x.
+        add(
+          wrapMethod(ownerOf(proto, "getTabInsertLocation"), "getTabInsertLocation", (callOriginal) =>
+            function () {
+              if (plugin.isFlat(this)) {
+                const spot = plugin.flatInsertLocation(this);
+                if (spot) return spot;
+              }
+              return callOriginal(this, arguments);
+            }
+          )
+        );
+      } else {
+        if (u1) u1();
+        if (u2) u2();
+        if (u3) u3();
+      }
+    }
+    if (!this.features.stack) note("flat stacked tabs");
+
+    // 5 · the corner controls while the sidebar panel is hidden. Obsidian
+    // re-places them in updateFrameless(); ours are put back first, so it
+    // finds them where it left them (no move, no animation), and taken
+    // again afterwards.
+    const frameOwner = ownerOf(ws, "updateFrameless");
+    if (frameOwner) {
+      this.cornerHook = add(
+        wrapMethod(frameOwner, "updateFrameless", (callOriginal) =>
+          function () {
+            if (this !== ws) return callOriginal(this, arguments);
+            plugin.releaseCorner();
+            const result = callOriginal(this, arguments);
+            plugin.claimCorner();
+            return result;
+          }
+        )
+      );
+    }
+  }
+
+  // ── The root split, read as panels ─────────────────────────────────────
+
+  isTabs(item) {
+    if (!item) return false;
+    const Tabs = obsidian.WorkspaceTabs;
+    if (Tabs) return item instanceof Tabs;
+    return !!item.tabsContainerEl;
+  }
+
+  isRootItem(item) {
+    try {
+      const ws = this.app.workspace;
+      return !!item && typeof item.getRoot === "function" && item.getRoot() === ws.rootSplit;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // Every tab group under the root split, in reading order. [0] is the main
+  // panel, [1] the sidebar panel.
+  rootGroups() {
+    const out = [];
+    const walk = (item) => {
+      if (!item) return;
+      if (this.isTabs(item)) {
+        out.push(item);
+        return;
+      }
+      if (Array.isArray(item.children)) item.children.forEach(walk);
+    };
+    walk(this.app.workspace.rootSplit);
+    return out;
+  }
+
+  // Put a loose leaf into a tab group, after its most recently active tab —
+  // where Obsidian's own new tabs go.
+  adopt(group, leaf) {
+    if (!group || !leaf || leaf.parent === group) return;
+    if (this.isHiddenGroup(group)) this.setPanelHidden(false);
+    let index = group.children.length;
+    let latest = -Infinity;
+    group.children.forEach((child, i) => {
+      const t = child.activeTime || 0;
+      if (t >= latest) {
+        latest = t;
+        index = i + 1;
+      }
+    });
+    if (leaf.parent && typeof leaf.parent.removeChild === "function") leaf.parent.removeChild(leaf);
+    if (typeof leaf.setDimension === "function") leaf.setDimension(null);
+    group.insertChild(index, leaf);
+    if (typeof group.selectTab === "function") group.selectTab(leaf);
+  }
+
+  // The 6 : 4 default, applied once when the sidebar panel is created.
+  applyRatio() {
+    const groups = this.rootGroups();
+    if (groups.length !== 2) return;
+    const parent = groups[0].parent;
+    if (!parent || groups[1].parent !== parent || parent.children.length !== 2) return;
+    if (parent.direction !== "vertical") return;
+    const w = clampWidth(this.settings.sidebarWidth);
+    groups[0].setDimension(100 - w);
+    groups[1].setDimension(w);
+    if (typeof parent.recomputeChildrenDimensions === "function") parent.recomputeChildrenDimensions();
+    const ws = this.app.workspace;
+    if (typeof ws.requestSaveLayout === "function") ws.requestSaveLayout();
+  }
+
+  // Two columns that were made before the mode came on, and whose divider
+  // nobody has dragged (Obsidian keeps no dimension for them), take the
+  // default ratio too. A divider the reader has placed is theirs.
+  defaultRatioIfUnset() {
+    const groups = this.rootGroups();
+    if (groups.length !== 2) return;
+    if (groups[0].dimension != null || groups[1].dimension != null) return;
+    this.applyRatio();
+  }
+
+  // A new leaf in the sidebar panel, creating the panel if there is none.
+  openInSidebar() {
+    const ws = this.app.workspace;
+    const groups = this.rootGroups();
+    if (!groups.length) return null;
+    if (groups.length >= 2) {
+      if (this.isHiddenGroup(groups[1])) this.setPanelHidden(false);
+      return ws.createLeafInTabGroup(groups[1]);
+    }
+    const main = groups[0];
+    const anchor = main.children[main.currentTab] || main.children[0];
+    if (!anchor) return null;
+    const previous = ws.activeLeaf;
+    const leaf = ws.createLeafBySplit(anchor, "vertical", false);
+    // createLeafBySplit always activates the new leaf; a new TAB only does so
+    // when "Always focus new tabs" is on. Keep the two consistent.
+    let focusNew = true;
+    try {
+      focusNew = !!this.app.vault.getConfig("focusNewTab");
+    } catch (e) {}
+    if (leaf && previous && previous !== leaf && !focusNew) ws.setActiveLeaf(previous, { focus: true });
+    return leaf;
+  }
+
+  takeArmed() {
+    const at = this.armedAt;
+    this.armedAt = 0;
+    return at > 0 && Date.now() - at <= ARM_WINDOW_MS;
+  }
+
+  // ── Keeping the root to two panels ─────────────────────────────────────
+
+  scheduleEnforce() {
+    if (this.enforceTimer != null || !this.undos) return;
+    this.enforceTimer = window.setTimeout(() => {
+      this.enforceTimer = null;
+      if (this.undos) this.enforce();
+    }, 0);
+  }
+
+  // true when the root is [tabs] or [tabs, tabs] with nothing nested.
+  conforming() {
+    const root = this.app.workspace.rootSplit;
+    return root.children.length <= 2 && root.children.every((child) => this.isTabs(child));
+  }
+
+  // The root's shape as a string: which groups, how many tabs, how nested.
+  rootSignature() {
+    const sig = (item) =>
+      this.isTabs(item)
+        ? "t" + (typeof item.id === "string" ? item.id : "") + ":" + item.children.length
+        : "s" + (item.direction || "") + "[" + (item.children || []).map(sig).join(",") + "]";
+    return sig(this.app.workspace.rootSplit);
+  }
+
+  enforce() {
+    const ws = this.app.workspace;
+    if (this.enforcing || ws.layoutReady === false) return;
+    this.enforcing = true;
+    try {
+      if (this.features.cap) {
+        if (this.conforming()) {
+          this.foldGaveUpOn = null;
+        } else if (this.rootSignature() !== this.foldGaveUpOn) {
+          this.foldIntoTwoPanels();
+          // A fold that could not finish is not retried on the very layout
+          // it left behind — its own layout-change must not start a loop.
+          this.foldGaveUpOn = this.conforming() ? null : this.rootSignature();
+        }
+        this.defaultRatioIfUnset();
+      }
+      if (this.features.stack) this.autoStack();
+      this.syncPanel();
+    } catch (e) {
+      console.error("Roam Research Sidebar Mode: could not tidy the layout", e);
+    } finally {
+      this.enforcing = false;
+    }
+  }
+
+  // Fold every extra tab group into the sidebar panel. Nothing is closed:
+  // leaves are moved whole, in reading order, one at a time — each given
+  // its new home before the next is lifted, so nothing can be left detached
+  // part-way. The sidebar panel is a group that already sits as a direct
+  // column of the root, or else a new one added at the root's end (never a
+  // split made beside the main panel, which may itself be nested).
+  foldIntoTwoPanels() {
+    const ws = this.app.workspace;
+    const root = ws.rootSplit;
+    const groups = this.rootGroups();
+    if (groups.length < 2) return;
+    const main = groups[0];
+    const rest = groups.slice(1);
+    let sidebar = rest.find((g) => g.parent === root) || null;
+    let built = false;
+    const active = ws.activeLeaf;
+    const loose = [];
+    for (const g of rest) {
+      if (g === sidebar) continue;
+      for (const leaf of g.children.slice()) loose.push(leaf);
+    }
+    for (const leaf of loose) {
+      if (main.children.length === 0 && this.isRootItem(main)) {
+        this.lift(leaf);
+        main.insertChild(0, leaf); // an empty main panel takes the first one
+        continue;
+      }
+      if (sidebar && this.isRootItem(sidebar)) {
+        this.lift(leaf);
+        sidebar.insertChild(sidebar.children.length, leaf);
+        continue;
+      }
+      sidebar = this.newRootColumn(main, leaf);
+      if (!sidebar) break; // could not make a column: the rest stay where they are
+      built = true;
+    }
+    if (built) this.applyRatio();
+    // Tabs folded into a hidden sidebar panel would simply vanish: show it.
+    if (loose.length && sidebar && this.isHiddenGroup(sidebar)) this.setPanelHidden(false);
+    if (active && this.isRootItem(active) && typeof ws.setActiveLeaf === "function") {
+      ws.setActiveLeaf(active, { focus: true });
+    }
+  }
+
+  lift(leaf) {
+    if (leaf.parent && typeof leaf.parent.removeChild === "function") leaf.parent.removeChild(leaf);
+    if (typeof leaf.setDimension === "function") leaf.setDimension(null);
+  }
+
+  // A new tab group holding `leaf`, added as the root's last column. The
+  // group is made first, so a failure leaves the leaf where it was.
+  newRootColumn(main, leaf) {
+    const ws = this.app.workspace;
+    const root = ws.rootSplit;
+    const Tabs = main && main.constructor;
+    if (typeof Tabs !== "function") return null;
+    let column = null;
+    try {
+      column = new Tabs(ws);
+    } catch (e) {
+      console.error("Roam Research Sidebar Mode: could not make the sidebar panel", e);
+      return null;
+    }
+    if (!column || typeof column.insertChild !== "function") return null;
+    this.lift(leaf);
+    column.insertChild(0, leaf);
+    root.insertChild(root.children.length, column);
+    return column;
+  }
+
+  // The sidebar panel stacks itself whenever it holds two tabs or more and
+  // is not stacked — unless the reader unstacked it, in which case it is
+  // left alone until it empties to a single tab. Two short id lists in the
+  // module's data carry this across sessions and Suite reloads (Obsidian
+  // persists a tab group's id and its stacked flag in workspace.json):
+  //   stacks.ours  groups the MODULE stacked — the only ones unload undoes;
+  //   stacks.left  sidebar panels the READER unstacked.
+  autoStack() {
+    const groups = this.rootGroups();
+    const sidebar = groups[1];
+    let dirty = false;
+    for (const g of groups) {
+      const was = this.wasStacked.get(g);
+      this.wasStacked.set(g, !!g.isStacked);
+      if (g.isStacked) continue;
+      // no longer stacked, so no longer ours
+      this.autoStacked.delete(g);
+      if (this.setMark("ours", g, false)) dirty = true;
+      // …and if it was stacked when last seen, the reader undid it
+      if (was === true && g === sidebar && g.children.length >= 2) {
+        this.leftAlone.add(g);
+        if (this.setMark("left", g, true)) dirty = true;
+      }
+    }
+    // The main panel is never stacked for the reader: a stack of ours that
+    // has become the main panel (the old one was closed) is undone.
+    const main = groups[0];
+    if (main && main.isStacked && this.isOurStack(main) && typeof main.setStacked === "function") {
+      main.setStacked(false);
+      this.autoStacked.delete(main);
+      this.wasStacked.set(main, !!main.isStacked);
+      if (this.setMark("ours", main, false)) dirty = true;
+    }
+    if (sidebar) {
+      if (sidebar.children.length < 2) {
+        this.leftAlone.delete(sidebar);
+        if (this.setMark("left", sidebar, false)) dirty = true;
+      } else if (!sidebar.isStacked && !this.isLeftAlone(sidebar) && typeof sidebar.setStacked === "function") {
+        sidebar.setStacked(true);
+        if (sidebar.isStacked) {
+          this.autoStacked.add(sidebar);
+          this.wasStacked.set(sidebar, true);
+          if (this.setMark("ours", sidebar, true)) dirty = true;
+        }
+      }
+    }
+    if (dirty) this.saveSoon();
+  }
+
+  isOurStack(group) {
+    return this.autoStacked.has(group) || this.hasMark("ours", group);
+  }
+
+  isLeftAlone(group) {
+    return this.leftAlone.has(group) || this.hasMark("left", group);
+  }
+
+  markList(kind) {
+    let stacks = this.settings.stacks;
+    if (!stacks || typeof stacks !== "object" || Array.isArray(stacks)) {
+      stacks = this.settings.stacks = {};
+    }
+    if (!Array.isArray(stacks[kind])) stacks[kind] = [];
+    return stacks[kind];
+  }
+
+  hasMark(kind, group) {
+    const id = group && group.id;
+    return typeof id === "string" && this.markList(kind).indexOf(id) !== -1;
+  }
+
+  // Returns true when the stored list changed.
+  setMark(kind, group, on) {
+    const id = group && group.id;
+    if (typeof id !== "string") return false;
+    const list = this.markList(kind);
+    const at = list.indexOf(id);
+    if (on && at === -1) {
+      list.push(id);
+      if (list.length > STACK_MEMORY) list.splice(0, list.length - STACK_MEMORY);
+      return true;
+    }
+    if (!on && at !== -1) {
+      list.splice(at, 1);
+      return true;
+    }
+    return false;
+  }
+
+  saveSoon() {
+    Promise.resolve()
+      .then(() => this.saveData(this.settings))
+      .catch((e) => console.error("Roam Research Sidebar Mode: could not save", e));
+  }
+
+  // ── Flat stacks ────────────────────────────────────────────────────────
+
+  isFlat(group) {
+    return !!(this.flatActive && group && group.isStacked && this.isRootItem(group));
+  }
+
+  // The CSS lays the stack out; this keeps at most one pane (the current
+  // tab's, unless the reader folded it) in it and clears the sticky offsets
+  // Obsidian wrote for its own horizontal stack. A fold belongs to the leaf
+  // that was current when it was made: once another tab is current, or that
+  // leaf is gone, it lapses.
+  applyFlat(group) {
+    const kids = group.children || [];
+    const current = group.currentTab;
+    const foldedLeaf = this.folded.get(group);
+    if (foldedLeaf && kids[current] !== foldedLeaf) this.folded.delete(group);
+    const folded = this.folded.has(group);
+    for (let i = 0; i < kids.length; i++) {
+      const header = kids[i].tabHeaderEl;
+      const pane = kids[i].containerEl;
+      if (header && header.style) {
+        header.style.left = "";
+        header.style.right = "";
+      }
+      if (pane && pane.style) {
+        pane.style.left = "";
+        pane.style.minWidth = "";
+        pane.style.maxWidth = "";
+        pane.classList.toggle("is-hidden", folded || i !== current);
+      }
+    }
+  }
+
+  // Obsidian fires active-leaf-change from a zero-delay debounce, once, with
+  // whichever leaf is active by then. The click that folds a page also
+  // activates it (Obsidian's handler), and that notice arrives after the
+  // fold — so finishBarClick() records the active leaf it leaves behind as
+  // already seen, and only a later, separate activation opens the page.
+  onActiveLeaf(leaf) {
+    const previous = this.lastActive;
+    this.lastActive = leaf || null;
+    if (!leaf || leaf === previous) return;
+    const group = leaf.parent;
+    if (!group) return;
+    if (this.isHiddenGroup(group)) this.setPanelHidden(false);
+    if (this.folded.get(group) !== leaf) return;
+    this.folded.delete(group);
+    if (this.isFlat(group)) this.applyFlat(group);
+  }
+
+  // A group that stops being a flat stack while folded: forget the fold and
+  // take the hidden mark off its current pane (Obsidian's own tab display
+  // only clears that mark where its sideways stack would).
+  dropFold(group) {
+    if (!this.folded.has(group)) return;
+    this.folded.delete(group);
+    for (const leaf of group.children || []) {
+      if (leaf.containerEl) leaf.containerEl.classList.remove("is-hidden");
+    }
+  }
+
+  // The flat-stacked root group whose bar `barEl` is, with the tab's index.
+  barOwner(barEl) {
+    for (const group of this.rootGroups()) {
+      if (!this.isFlat(group)) continue;
+      const kids = group.children || [];
+      for (let i = 0; i < kids.length; i++) {
+        if (kids[i].tabHeaderEl === barEl) return { group, index: i, leaf: kids[i] };
+      }
+    }
+    return null;
+  }
+
+  // Capture phase: remember whether the clicked bar belonged to the tab that
+  // was current at that moment. Clicks on the bar's close button or status
+  // icons are theirs, not a fold.
+  noteBarClick(evt) {
+    this.barClick = null;
+    if (!this.flatActive || evt.button !== 0) return;
+    const target = evt.target;
+    if (!target || typeof target.closest !== "function") return;
+    const bar = target.closest(".workspace-tab-header");
+    if (!bar) return;
+    if (target.closest(".workspace-tab-header-inner-close-button, .workspace-tab-header-status-container")) return;
+    const owner = this.barOwner(bar);
+    if (!owner) return;
+    this.barClick = {
+      evt,
+      group: owner.group,
+      leaf: owner.leaf,
+      wasCurrent: owner.index === owner.group.currentTab
+    };
+  }
+
+  // Bubble phase, after Obsidian's handler: a click on the bar of the tab
+  // that was already current toggles its fold. (A click on any other bar
+  // has just made that tab current, which unfolds by itself in applyFlat.)
+  finishBarClick(evt) {
+    const click = this.barClick;
+    this.barClick = null;
+    if (!click || click.evt !== evt || !click.wasCurrent) return;
+    const { group, leaf } = click;
+    if (!this.isFlat(group) || group.children[group.currentTab] !== leaf) return;
+    const ws = this.app.workspace;
+    if (this.folded.get(group) === leaf) {
+      this.folded.delete(group);
+      this.applyFlat(group);
+      // Obsidian tried to focus the pane while it was still hidden: again.
+      if (typeof ws.setActiveLeaf === "function") ws.setActiveLeaf(leaf, { focus: true });
+      this.lastActive = ws.activeLeaf || null;
+      return;
+    }
+    this.folded.set(group, leaf);
+    this.applyFlat(group);
+    // A folded page should not stay the place commands act on: hand the
+    // activity to the other panel's open page, if there is one.
+    if (ws.activeLeaf === leaf && typeof ws.setActiveLeaf === "function") {
+      const other = this.rootGroups().find(
+        (g) => g !== group && !this.folded.has(g) && !this.isHiddenGroup(g)
+      );
+      const next = other && other.children[other.currentTab];
+      if (next) ws.setActiveLeaf(next, { focus: true });
+    }
+    // Whatever is active now is this click's doing, not a fresh activation:
+    // the notice Obsidian has queued for it must not reopen the fold (it
+    // would when the click came from a sidebar and no other panel took over).
+    this.lastActive = ws.activeLeaf || null;
+  }
+
+  // Where a tab dragged over a flat stack would land, by the pointer's
+  // height. Shape matches WorkspaceTabs.getTabInsertLocation's result.
+  flatInsertLocation(group) {
+    const el = group.tabsContainerEl;
+    const win = (el && el.ownerDocument && el.ownerDocument.defaultView) || window;
+    const evt = win.event;
+    const kids = group.children || [];
+    if (!evt || typeof evt.clientY !== "number" || !kids.length || !el) return null;
+    const y = evt.clientY;
+    const thickness = 10;
+    const box = el.getBoundingClientRect();
+    for (let i = 0; i < kids.length; i++) {
+      const bar = kids[i].tabHeaderEl.getBoundingClientRect();
+      const slotEnd = i + 1 < kids.length ? kids[i + 1].tabHeaderEl.getBoundingClientRect().top : box.bottom;
+      if (i < kids.length - 1 && y > slotEnd) continue;
+      const middle = (bar.top + bar.bottom) / 2;
+      const after = y > middle;
+      const onBar = bar.height > 0 && Math.abs(y - middle) / bar.height < 0.25;
+      return {
+        rect: {
+          x: bar.left,
+          y: (after ? bar.bottom : bar.top) - thickness / 2,
+          width: bar.width,
+          height: thickness
+        },
+        index: after ? i + 1 : i,
+        droppedIndex: onBar ? i : null
+      };
+    }
+    return null;
+  }
+
+  // Re-run the stacked layout of every stacked root group (after the mode's
+  // class is set, so each one takes the flat path).
+  refreshStacks() {
+    if (!this.features.stack) return;
+    for (const g of this.rootGroups()) {
+      if (g.isStacked && typeof g.updateSlidingTabs === "function") g.updateSlidingTabs();
+    }
+  }
+
+  // ── Hiding the sidebar panel ───────────────────────────────────────────
+
+  isHiddenGroup(group) {
+    return !!(group && group.containerEl && group.containerEl.classList.contains(HIDDEN_CLASS));
+  }
+
+  // The button and the command. With no sidebar panel yet, open one.
+  togglePanel() {
+    const ws = this.app.workspace;
+    const groups = this.rootGroups();
+    if (groups.length < 2) {
+      const leaf = this.openInSidebar();
+      if (leaf && typeof ws.setActiveLeaf === "function") ws.setActiveLeaf(leaf, { focus: true });
+      this.syncToggle();
+      return;
+    }
+    this.setPanelHidden(!this.isHiddenGroup(groups[1]));
+  }
+
+  // Hidden = the sidebar panel's element out of the layout (styles.css);
+  // its leaves stay real workspace leaves, so renames, the saved layout and
+  // each page's own state carry on as if it were shown. The group's id is
+  // kept in the module's data so that the state survives a restart.
+  setPanelHidden(hidden) {
+    const ws = this.app.workspace;
+    const groups = this.rootGroups();
+    const sidebar = groups[1] || null;
+    const hide = !!(hidden && sidebar);
+    this.releaseCorner();
+    for (const g of groups) {
+      if (g.containerEl && (g !== sidebar || !hide)) g.containerEl.classList.remove(HIDDEN_CLASS);
+    }
+    if (hide) {
+      sidebar.containerEl.classList.add(HIDDEN_CLASS);
+      // a page nobody can see should not be where commands act
+      const active = ws.activeLeaf;
+      if (active && active.parent === sidebar && typeof ws.setActiveLeaf === "function") {
+        const main = groups[0];
+        const next = main.children[main.currentTab] || main.children[0];
+        if (next) {
+          // …nor should the activity land on a page the reader folded: the
+          // main panel is all there is to see now, so that fold ends.
+          if (this.folded.get(main) === next) {
+            this.folded.delete(main);
+            if (this.isFlat(main)) this.applyFlat(main);
+          }
+          ws.setActiveLeaf(next, { focus: true });
+        }
+      }
+      this.lastActive = ws.activeLeaf || null;
+    }
+    const id = hide && typeof sidebar.id === "string" ? sidebar.id : null;
+    if ((this.settings.hiddenPanel || null) !== id) {
+      this.settings.hiddenPanel = id;
+      this.saveSoon();
+    }
+    // Obsidian re-places its corner controls (ours are claimed in the wrap)
+    // and the views that gained or lost room re-measure.
+    if (this.cornerHook && typeof ws.updateFrameless === "function") ws.updateFrameless();
+    else this.claimCorner();
+    if (typeof ws.requestResize === "function") ws.requestResize();
+    this.syncToggle();
+  }
+
+  // Called on every layout pass: the hidden mark belongs on the sidebar
+  // panel and nowhere else, a panel hidden in an earlier session is hidden
+  // again, and a record of a panel that no longer exists is dropped.
+  syncPanel() {
+    const groups = this.rootGroups();
+    const sidebar = groups[1] || null;
+    const wanted = typeof this.settings.hiddenPanel === "string" ? this.settings.hiddenPanel : null;
+    const stray = groups.some((g) => g !== sidebar && this.isHiddenGroup(g));
+    const marked = !!sidebar && this.isHiddenGroup(sidebar);
+    const shouldHide = !!sidebar && (marked || (wanted !== null && sidebar.id === wanted));
+    if (stray || marked !== shouldHide || (!shouldHide && wanted !== null)) this.setPanelHidden(shouldHide);
+    else this.syncToggle();
+  }
+
+  // Obsidian parks its right-sidebar toggle button, and the class that
+  // makes room for the window's corner, in the root's LAST top tab group —
+  // the sidebar panel. While that panel is hidden they sit on the main
+  // panel instead…
+  claimCorner() {
+    const groups = this.rootGroups();
+    const main = groups[0];
+    const sidebar = groups[1];
+    if (!main || !sidebar || !this.isHiddenGroup(sidebar)) return;
+    const from = sidebar.tabHeaderContainerEl;
+    const to = main.tabHeaderContainerEl;
+    if (!from || !to || !main.containerEl) return;
+    // Obsidian's own two buttons, taken by IDENTITY. When it moves one of
+    // them it leaves a short-lived clone behind for the exit animation
+    // (same classes, no handler); a clone must never be adopted, or it would
+    // be carried along and re-attached for good.
+    const ws = this.app.workspace;
+    const moved = [];
+    for (const el of [ws.rightSidebarToggleButtonEl, ws.leftSidebarToggleButtonEl]) {
+      if (el && el.parentNode === from) {
+        to.appendChild(el);
+        moved.push(el);
+      }
+    }
+    const classes = [];
+    for (const cls of ["mod-top-left-space", "mod-top-right-space"]) {
+      if (sidebar.containerEl.classList.contains(cls) && !main.containerEl.classList.contains(cls)) {
+        main.containerEl.classList.add(cls);
+        classes.push(cls);
+      }
+    }
+    this.corner = { moved, from, to, main, sidebar, classes };
+    this.syncToggle();
+  }
+
+  // …and go back before Obsidian next works the corners out.
+  releaseCorner() {
+    const corner = this.corner;
+    this.corner = null;
+    if (!corner) return;
+    // Back into the sidebar panel's strip — unless that panel has gone, in
+    // which case Obsidian will find the button where it is and re-place it.
+    if (corner.from && this.isRootItem(corner.sidebar)) {
+      for (const el of corner.moved) {
+        if (el.parentNode === corner.to) corner.from.appendChild(el); // still where we put it
+      }
+    }
+    if (corner.main && corner.main.containerEl) {
+      for (const cls of corner.classes) corner.main.containerEl.classList.remove(cls);
+    }
+  }
+
+  // One button, at the far end of the main panel's tab strip (inside the
+  // right-sidebar toggle when Obsidian keeps that one there).
+  syncToggle() {
+    const groups = this.rootGroups();
+    const main = groups[0];
+    const header = main && main.tabHeaderContainerEl;
+    if (!this.undos || !header || typeof header.insertBefore !== "function") {
+      this.removeToggle();
+      return;
+    }
+    let el = this.toggleEl;
+    if (!el) {
+      el = this.toggleEl = document.createElement("div");
+      el.className = TOGGLE_CLASS;
+      const icon = document.createElement("span");
+      icon.className = "clickable-icon";
+      el.appendChild(icon);
+      el.addEventListener("click", () => this.togglePanel());
+    }
+    const open = !!groups[1] && !this.isHiddenGroup(groups[1]);
+    const iconName = open ? "lucide-panel-right-close" : "lucide-panel-right-open";
+    if (el.getAttribute("data-icon") !== iconName) {
+      el.setAttribute("data-icon", iconName);
+      const icon = el.firstChild;
+      while (icon.firstChild) icon.removeChild(icon.firstChild);
+      if (typeof obsidian.setIcon === "function") obsidian.setIcon(icon, iconName);
+    }
+    el.setAttribute("aria-label", tt("Toggle sidebar panel"));
+    el.classList.toggle("is-open", open);
+    // inside Obsidian's right-sidebar toggle when that one is in this strip
+    // (the real button, not an animation clone of it)
+    const right = this.app.workspace.rightSidebarToggleButtonEl;
+    const edge = right && right.parentNode === header ? right : null;
+    if (el.parentNode !== header || el.nextSibling !== edge) header.insertBefore(el, edge);
+  }
+
+  removeToggle() {
+    const el = this.toggleEl;
+    this.toggleEl = null;
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+  }
+
+  // ── The sidebars command ───────────────────────────────────────────────
+
+  toggleSidebars() {
+    const ws = this.app.workspace;
+    const left = ws.leftSplit;
+    const right = ws.rightSplit;
+    const open = (side) => !!side && side.collapsed === false;
+    const can = (side, fn) => !!side && typeof side[fn] === "function";
+    if (open(left) || open(right)) {
+      this.hiddenSides = { left: open(left), right: open(right) };
+      if (open(left) && can(left, "collapse")) left.collapse();
+      if (open(right) && can(right, "collapse")) right.collapse();
+      return;
+    }
+    const back = this.hiddenSides || { left: true, right: true };
+    this.hiddenSides = null;
+    if (back.left && can(left, "expand")) left.expand();
+    if (back.right && can(right, "expand")) right.expand();
+  }
+
+  // Obsidian's Hotkeys page, filtered to the sidebars command.
+  openHotkeySettings() {
+    try {
+      const setting = this.app.setting;
+      if (!setting || typeof setting.openTabById !== "function") return;
+      if (typeof setting.open === "function") setting.open();
+      const tab = setting.openTabById("hotkeys");
+      const id = this.manifest.id + ":" + COMMAND_ID;
+      const cmd = this.app.commands && this.app.commands.commands && this.app.commands.commands[id];
+      const query = (cmd && cmd.name) || tt("Toggle left and right sidebars");
+      if (tab && typeof tab.setQuery === "function") tab.setQuery(query);
+    } catch (e) {
+      console.error("Roam Research Sidebar Mode: could not open the hotkey settings", e);
+    }
+  }
+};
+
+class RoamSidebarSettingTab extends PluginSettingTab {
+  constructor(app, plugin) {
+    super(app, plugin);
+    this.plugin = plugin;
+  }
+
+  display() {
+    const containerEl = this.containerEl;
+    const plugin = this.plugin;
+    containerEl.empty();
+
+    containerEl.createEl("p", { cls: "setting-item-description", text: tt(INTRO) });
+
+    new Setting(containerEl)
+      .setName(tt("Sidebar panel width"))
+      .setDesc(
+        tt(
+          "Share of the main area the sidebar panel takes when it opens, in percent. " +
+            "The main panel takes the rest; drag the divider to change it afterwards."
+        )
+      )
+      .addSlider((slider) =>
+        slider
+          .setLimits(WIDTH_MIN, WIDTH_MAX, WIDTH_STEP)
+          .setValue(clampWidth(plugin.settings.sidebarWidth))
+          .setDynamicTooltip()
+          .onChange(async (value) => {
+            plugin.settings.sidebarWidth = clampWidth(value);
+            await plugin.saveData(plugin.settings);
+          })
+      );
+
+    new Setting(containerEl)
+      .setName(tt("Hotkey for hiding both sidebars"))
+      .setDesc(
+        tt(
+          "Bind a key to the command 'Toggle left and right sidebars', which hides " +
+            "Obsidian's left and right sidebars and brings them back."
+        )
+      )
+      .addButton((button) =>
+        button.setButtonText(tt("Set hotkey")).onClick(() => plugin.openHotkeySettings())
+      );
+  }
+}
+/*<<<TUFTE-SUITE:END tufte-roam-sidebar/main.js>>>*/
+});
+
+defineSubmodule({
+  key: "explorer",
+  id: "tufte-explorer",
+  name: "Explorer Pins and Icons",
+  version: "1.0.0",
+  blurb: "Pins and icons for the file explorer: pinned files and folders sort first and are set larger, and any item can carry an icon in a color of your choice."
+}, function (module, exports, require) {
+/*<<<TUFTE-SUITE:BEGIN tufte-explorer/main.js v1.0.0>>>*/
+const obsidian = require("obsidian");
+const { Plugin, PluginSettingTab, Setting, Modal, Notice } = obsidian;
+
+// --- Localized UI strings ---------------------------------------------------
+// Keyed by the exact English literal; tt() falls back to its input, so the
+// English behaviour is byte-identical by construction. The lookup is lazy
+// (localStorage is read per call) so a language change takes effect without a
+// reload of the module. The block between the TUFTE-L10N markers is GENERATED
+// by the Suite's build-l10n.js from l10n/strings-explorer.json — edit the
+// JSON, never this block.
+// TUFTE-L10N:BEGIN explorer
+var TUFTE_L10N = {
+  "Pin to top": { "zh": "置顶", "ja": "上部にピン留め", "ko": "맨 위에 고정", "fr": "Épingler en haut", "it": "Appunta in alto", "es": "Fijar arriba", "zh-tw": "釘選至頂端", "de": "Oben anheften", "pt": "Fixar no topo", "ru": "Закрепить вверху", "uk": "Закріпити вгорі", "pl": "Przypnij na górze", "nl": "Bovenaan vastzetten", "tr": "En üste iğnele", "pt-br": "Fixar no topo", "cs": "Připnout nahoru", "sk": "Pripnúť navrch", "da": "Fastgør øverst", "ar": "تثبيت في الأعلى", "sr": "Прикачи на врх", "bn": "শীর্ষে পিন করুন", "ca": "Fixa a dalt", "el": "Καρφίτσωμα στην κορυφή", "ro": "Fixează sus", "sv": "Fäst överst", "fi": "Kiinnitä ylimmäksi", "hu": "Rögzítés felülre", "sq": "Ngulit në krye", "no": "Fest øverst", "lv": "Piespraust augšā", "vi": "Ghim lên đầu", "he": "הצמדה למעלה", "ms": "Semat di atas", "id": "Sematkan di atas", "fa": "سنجاق‌کردن در بالا", "be": "Замацаваць уверсе", "ne": "माथि पिन गर्नुहोस्", "th": "ปักหมุดไว้บนสุด", "uz": "Tepaga qadash", "am": "ወደ ላይ ፒን አድርግ", "sa": "शीर्षे कीलयतु", "ga": "Bioráin ag an mbarr", "ka": "ზემოთ მიმაგრება", "kh": "ខ្ទាស់នៅខាងលើ" },
+  "Unpin": { "zh": "取消置顶", "ja": "ピンの解除", "ko": "고정 해제", "fr": "Désépingler", "it": "Rilascia", "es": "Desfijar", "zh-tw": "取消釘選", "de": "Anheftung aufheben", "pt": "Desafixar", "ru": "Открепить", "uk": "Відкріпити", "pl": "Odepnij", "nl": "Losmaken", "tr": "İğneyi kaldır", "pt-br": "Desafixar", "cs": "Odepnout", "sk": "Odopnúť", "da": "Frigør", "ar": "إلغاء التثبيت", "sr": "Откачи", "bn": "পিন খুলুন", "ca": "Desfixa", "el": "Ξεκαρφίτσωμα", "ro": "Anulează fixarea", "sv": "Lossa", "fi": "Irrota kiinnitys", "hu": "Rögzítés feloldása", "sq": "Çgozhdo", "no": "Løsne", "lv": "Atspraust", "vi": "Bỏ ghim", "he": "ביטול הצמדה", "ms": "Nyahsemat", "id": "Lepas semat", "fa": "برداشتن سنجاق", "be": "Адмацаваць", "ne": "अनपिन गर्नुहोस्", "th": "ถอดหมุด", "uz": "Qadashni bekor qilish", "am": "ንቀል", "sa": "कीलनं निवारयतु", "ga": "Díbhioráin", "ka": "მიმაგრების მოხსნა", "kh": "ដកខ្ទាស់" },
+  "Set icon…": { "zh": "设置图标…", "ja": "アイコンを設定…", "ko": "아이콘 설정…", "fr": "Définir l'icône…", "it": "Imposta icona…", "es": "Asignar icono…", "zh-tw": "設定圖示…", "de": "Symbol festlegen …", "pt": "Definir ícone…", "ru": "Задать иконку…", "uk": "Задати іконку…", "pl": "Ustaw ikonkę…", "nl": "Icoon instellen…", "tr": "Simge ayarla…", "pt-br": "Definir ícone…", "cs": "Nastavit ikonu…", "sk": "Nastaviť ikonu…", "da": "Angiv ikon …", "ar": "تعيين أيقونة…", "sr": "Постави икону…", "bn": "আইকন সেট করুন…", "ca": "Defineix la icona…", "el": "Ορισμός εικονιδίου…", "ro": "Setează pictograma…", "sv": "Ange ikon …", "fi": "Aseta kuvake…", "hu": "Ikon beállítása…", "sq": "Cakto ikonën…", "no": "Angi ikon…", "lv": "Iestatīt ikonu…", "vi": "Đặt biểu tượng…", "he": "הגדרת סמל…", "ms": "Tetapkan ikon…", "id": "Atur ikon…", "fa": "تعیین نماد…", "be": "Задаць значок…", "ne": "आइकन सेट गर्नुहोस्…", "th": "ตั้งไอคอน…", "uz": "Ikonka belgilash…", "am": "አይኮን አዘጋጅ…", "sa": "चित्रकं निर्धारयतु…", "ga": "Socraigh deilbhín…", "ka": "ხატულის დაყენება…", "kh": "កំណត់រូបតំណាង…" },
+  "Remove icon": { "zh": "移除图标", "ja": "アイコンを削除", "ko": "아이콘 제거", "fr": "Retirer l'icône", "it": "Rimuovi icona", "es": "Quitar icono", "zh-tw": "移除圖示", "de": "Symbol entfernen", "pt": "Remover ícone", "ru": "Удалить иконку", "uk": "Видалити іконку", "pl": "Usuń ikonkę", "nl": "Icoon verwijderen", "tr": "Simgeyi kaldır", "pt-br": "Remover ícone", "cs": "Odstranit ikonu", "sk": "Odstrániť ikonu", "da": "Fjern ikon", "ar": "إزالة الأيقونة", "sr": "Уклони икону", "bn": "আইকন সরান", "ca": "Treu la icona", "el": "Αφαίρεση εικονιδίου", "ro": "Elimină pictograma", "sv": "Ta bort ikon", "fi": "Poista kuvake", "hu": "Ikon eltávolítása", "sq": "Hiq ikonën", "no": "Fjern ikon", "lv": "Noņemt ikonu", "vi": "Xóa biểu tượng", "he": "הסרת סמל", "ms": "Alih keluar ikon", "id": "Hapus ikon", "fa": "حذف نماد", "be": "Выдаліць значок", "ne": "आइकन हटाउनुहोस्", "th": "ลบไอคอน", "uz": "Ikonkani olib tashlash", "am": "አይኮኑን አስወግድ", "sa": "चित्रकं निष्कासयतु", "ga": "Bain an deilbhín", "ka": "ხატულის წაშლა", "kh": "ដករូបតំណាងចេញ" },
+  "Pin or unpin the current file": { "zh": "置顶或取消置顶当前文件", "ja": "現在のファイルをピン留め、またはピンを解除", "ko": "현재 파일 고정 또는 고정 해제", "fr": "Épingler ou désépingler le fichier actuel", "it": "Appunta o rilascia il file corrente", "es": "Fijar o desfijar el archivo actual", "zh-tw": "釘選或取消釘選目前檔案", "de": "Aktuelle Datei anheften oder Anheftung aufheben", "pt": "Fixar ou desafixar o ficheiro atual", "ru": "Закрепить или открепить текущий файл", "uk": "Закріпити або відкріпити поточний файл", "pl": "Przypnij lub odepnij bieżący plik", "nl": "Huidig bestand vastzetten of losmaken", "tr": "Geçerli dosyayı iğnele veya iğneyi kaldır", "pt-br": "Fixar ou desafixar o arquivo atual", "cs": "Připnout nebo odepnout aktuální soubor", "sk": "Pripnúť alebo odopnúť aktuálny súbor", "da": "Fastgør eller frigør den aktuelle fil", "ar": "تثبيت الملف الحالي أو إلغاء تثبيته", "sr": "Прикачи или откачи тренутни фајл", "bn": "বর্তমান ফাইল পিন বা পিন খুলুন", "ca": "Fixa o desfixa el fitxer actual", "el": "Καρφίτσωμα ή ξεκαρφίτσωμα του τρέχοντος αρχείου", "ro": "Fixează sau anulează fixarea fișierului curent", "sv": "Fäst eller lossa den aktuella filen", "fi": "Kiinnitä nykyinen tiedosto tai irrota sen kiinnitys", "hu": "Az aktuális fájl rögzítése vagy a rögzítés feloldása", "sq": "Ngulit ose çgozhdo skedarin aktual", "no": "Fest eller løsne gjeldende fil", "lv": "Piespraust vai atspraust pašreizējo failu", "vi": "Ghim hoặc bỏ ghim tệp hiện tại", "he": "הצמדה או ביטול הצמדה של הקובץ הנוכחי", "ms": "Semat atau nyahsemat fail semasa", "id": "Sematkan atau lepas semat berkas saat ini", "fa": "سنجاق‌کردن یا برداشتن سنجاق فایل کنونی", "be": "Замацаваць або адмацаваць бягучы файл", "ne": "हालको फाइल पिन वा अनपिन गर्नुहोस्", "th": "ปักหมุดหรือถอดหมุดไฟล์ปัจจุบัน", "uz": "Joriy faylni qadash yoki qadashni bekor qilish", "am": "የአሁኑን ፋይል ፒን አድርግ ወይም ንቀል", "sa": "वर्तमानसञ्चयस्य कीलनं निवारणं वा", "ga": "Bioráin nó díbhioráin an comhad reatha", "ka": "მიმდინარე ფაილის მიმაგრება ან მოხსნა", "kh": "ខ្ទាស់ ឬដកខ្ទាស់ឯកសារបច្ចុប្បន្ន" },
+  "Set icon for the current file": { "zh": "为当前文件设置图标", "ja": "現在のファイルにアイコンを設定", "ko": "현재 파일의 아이콘 설정", "fr": "Définir l'icône du fichier actuel", "it": "Imposta icona per il file corrente", "es": "Asignar icono al archivo actual", "zh-tw": "為目前檔案設定圖示", "de": "Symbol für aktuelle Datei festlegen", "pt": "Definir ícone para o ficheiro atual", "ru": "Задать иконку для текущего файла", "uk": "Задати іконку для поточного файлу", "pl": "Ustaw ikonkę bieżącego pliku", "nl": "Icoon voor huidig bestand instellen", "tr": "Geçerli dosya için simge ayarla", "pt-br": "Definir ícone para o arquivo atual", "cs": "Nastavit ikonu aktuálního souboru", "sk": "Nastaviť ikonu aktuálneho súboru", "da": "Angiv ikon for den aktuelle fil", "ar": "تعيين أيقونة للملف الحالي", "sr": "Постави икону за тренутни фајл", "bn": "বর্তমান ফাইলের জন্য আইকন সেট করুন", "ca": "Defineix la icona del fitxer actual", "el": "Ορισμός εικονιδίου για το τρέχον αρχείο", "ro": "Setează pictograma fișierului curent", "sv": "Ange ikon för den aktuella filen", "fi": "Aseta kuvake nykyiselle tiedostolle", "hu": "Ikon beállítása az aktuális fájlhoz", "sq": "Cakto ikonën për skedarin aktual", "no": "Angi ikon for gjeldende fil", "lv": "Iestatīt ikonu pašreizējam failam", "vi": "Đặt biểu tượng cho tệp hiện tại", "he": "הגדרת סמל לקובץ הנוכחי", "ms": "Tetapkan ikon untuk fail semasa", "id": "Atur ikon untuk berkas saat ini", "fa": "تعیین نماد برای فایل کنونی", "be": "Задаць значок для бягучага файла", "ne": "हालको फाइलका लागि आइकन सेट गर्नुहोस्", "th": "ตั้งไอคอนให้ไฟล์ปัจจุบัน", "uz": "Joriy fayl uchun ikonka belgilash", "am": "ለአሁኑ ፋይል አይኮን አዘጋጅ", "sa": "वर्तमानसञ्चयाय चित्रकं निर्धारयतु", "ga": "Socraigh deilbhín don chomhad reatha", "ka": "მიმდინარე ფაილისთვის ხატულის დაყენება", "kh": "កំណត់រូបតំណាងសម្រាប់ឯកសារបច្ចុប្បន្ន" },
+  "Search icons, or type an emoji": { "zh": "搜索图标，或输入表情符号", "ja": "アイコンを検索、または絵文字を入力", "ko": "아이콘 검색 또는 이모지 입력", "fr": "Rechercher une icône, ou saisir un emoji", "it": "Cerca icone, o digita un'emoji", "es": "Busca iconos o escribe un emoji", "zh-tw": "搜尋圖示，或輸入表情符號", "de": "Symbole suchen oder ein Emoji eingeben", "pt": "Pesquise ícones ou escreva um emoji", "ru": "Поиск иконок или введите эмодзи", "uk": "Шукайте іконки або введіть емодзі", "pl": "Szukaj ikonek lub wpisz emoji", "nl": "Zoek iconen of typ een emoji", "tr": "Simge arayın veya bir emoji yazın", "pt-br": "Pesquise ícones ou digite um emoji", "cs": "Hledat ikony nebo napsat emoji", "sk": "Hľadať ikony alebo napísať emoji", "da": "Søg efter ikoner, eller skriv en emoji", "ar": "ابحث عن الأيقونات، أو اكتب رمزًا تعبيريًا", "sr": "Претражите иконе или унесите емоџи", "bn": "আইকন খুঁজুন, অথবা একটি ইমোজি লিখুন", "ca": "Cerca icones o escriu un emoji", "el": "Αναζητήστε εικονίδια ή πληκτρολογήστε ένα emoji", "ro": "Căutați pictograme sau tastați un emoji", "sv": "Sök ikoner eller skriv en emoji", "fi": "Hae kuvakkeita tai kirjoita emoji", "hu": "Ikonok keresése, vagy írjon be egy emojit", "sq": "Kërko ikona ose shkruaj një emoji", "no": "Søk etter ikoner, eller skriv inn en emoji", "lv": "Meklējiet ikonas vai ierakstiet emocijzīmi", "vi": "Tìm biểu tượng, hoặc gõ một emoji", "he": "חיפוש סמלים, או הקלדת אמוג'י", "ms": "Cari ikon, atau taip emoji", "id": "Cari ikon, atau ketik emoji", "fa": "نمادها را جست‌وجو کنید یا یک ایموجی بنویسید", "be": "Шукайце значкі або ўвядзіце эмодзі", "ne": "आइकन खोज्नुहोस्, वा इमोजी टाइप गर्नुहोस्", "th": "ค้นหาไอคอน หรือพิมพ์อีโมจิ", "uz": "Ikonkalarni qidiring yoki emoji kiriting", "am": "አይኮኖችን ይፈልጉ፣ ወይም ኢሞጂ ይተይቡ", "sa": "चित्रकाणि अन्विष्यतु, अथवा इमोजी लिखतु", "ga": "Cuardaigh deilbhíní, nó clóscríobh emoji", "ka": "მოძებნეთ ხატულები ან აკრიფეთ ემოჯი", "kh": "ស្វែងរករូបតំណាង ឬវាយអេម៉ូជិ" },
+  "Icon color": { "zh": "图标颜色", "ja": "アイコンの色", "ko": "아이콘 색상", "fr": "Couleur de l'icône", "it": "Colore dell'icona", "es": "Color del icono", "zh-tw": "圖示顏色", "de": "Symbolfarbe", "pt": "Cor do ícone", "ru": "Цвет иконки", "uk": "Колір іконки", "pl": "Kolor ikonki", "nl": "Icoonkleur", "tr": "Simge rengi", "pt-br": "Cor do ícone", "cs": "Barva ikony", "sk": "Farba ikony", "da": "Ikonfarve", "ar": "لون الأيقونة", "sr": "Боја иконе", "bn": "আইকনের রঙ", "ca": "Color de la icona", "el": "Χρώμα εικονιδίου", "ro": "Culoarea pictogramei", "sv": "Ikonfärg", "fi": "Kuvakkeen väri", "hu": "Ikon színe", "sq": "Ngjyra e ikonës", "no": "Ikonfarge", "lv": "Ikonas krāsa", "vi": "Màu biểu tượng", "he": "צבע הסמל", "ms": "Warna ikon", "id": "Warna ikon", "fa": "رنگ نماد", "be": "Колер значка", "ne": "आइकनको रङ", "th": "สีไอคอน", "uz": "Ikonka rangi", "am": "የአይኮን ቀለም", "sa": "चित्रकवर्णः", "ga": "Dath an deilbhín", "ka": "ხატულის ფერი", "kh": "ពណ៌រូបតំណាង" },
+  "Default": { "zh": "默认", "ja": "既定", "ko": "기본값", "fr": "Par défaut", "it": "Predefinito", "es": "Predeterminado", "zh-tw": "預設", "de": "Standard", "pt": "Predefinição", "ru": "По умолчанию", "uk": "Типовий", "pl": "Domyślny", "nl": "Standaard", "tr": "Varsayılan", "pt-br": "Padrão", "cs": "Výchozí", "sk": "Predvolená", "da": "Standard", "ar": "الافتراضي", "sr": "Подразумевано", "bn": "ডিফল্ট", "ca": "Per defecte", "el": "Προεπιλογή", "ro": "Implicit", "sv": "Standard", "fi": "Oletus", "hu": "Alapértelmezett", "sq": "Parazgjedhje", "no": "Standard", "lv": "Noklusējuma", "vi": "Mặc định", "he": "ברירת מחדל", "ms": "Lalai", "id": "Default", "fa": "پیش‌فرض", "be": "Прадвызначаны", "ne": "पूर्वनिर्धारित", "th": "ค่าเริ่มต้น", "uz": "Standart", "am": "ነባሪ", "sa": "पूर्वनिर्धारितम्", "ga": "Réamhshocrú", "ka": "ნაგულისხმევი", "kh": "លំនាំដើម" },
+  "Custom color": { "zh": "自定义颜色", "ja": "カスタムカラー", "ko": "사용자 지정 색상", "fr": "Couleur personnalisée", "it": "Colore personalizzato", "es": "Color personalizado", "zh-tw": "自訂顏色", "de": "Eigene Farbe", "pt": "Cor personalizada", "ru": "Свой цвет", "uk": "Власний колір", "pl": "Kolor niestandardowy", "nl": "Aangepaste kleur", "tr": "Özel renk", "pt-br": "Cor personalizada", "cs": "Vlastní barva", "sk": "Vlastná farba", "da": "Tilpasset farve", "ar": "لون مخصّص", "sr": "Прилагођена боја", "bn": "কাস্টম রঙ", "ca": "Color personalitzat", "el": "Προσαρμοσμένο χρώμα", "ro": "Culoare personalizată", "sv": "Anpassad färg", "fi": "Mukautettu väri", "hu": "Egyéni szín", "sq": "Ngjyrë e personalizuar", "no": "Egendefinert farge", "lv": "Pielāgota krāsa", "vi": "Màu tùy chỉnh", "he": "צבע מותאם אישית", "ms": "Warna tersuai", "id": "Warna kustom", "fa": "رنگ سفارشی", "be": "Свой колер", "ne": "अनुकूलन रङ", "th": "สีแบบกำหนดเอง", "uz": "Maxsus rang", "am": "ብጁ ቀለም", "sa": "स्वेच्छावर्णः", "ga": "Dath saincheaptha", "ka": "მორგებული ფერი", "kh": "ពណ៌ផ្ទាល់ខ្លួន" },
+  "Red": { "zh": "红色", "ja": "赤", "ko": "빨강", "fr": "Rouge", "it": "Rosso", "es": "Rojo", "zh-tw": "紅色", "de": "Rot", "pt": "Vermelho", "ru": "Красный", "uk": "Червоний", "pl": "Czerwony", "nl": "Rood", "tr": "Kırmızı", "pt-br": "Vermelho", "cs": "Červená", "sk": "Červená", "da": "Rød", "ar": "أحمر", "sr": "Црвена", "bn": "লাল", "ca": "Vermell", "el": "Κόκκινο", "ro": "Roșu", "sv": "Röd", "fi": "Punainen", "hu": "Piros", "sq": "E kuqe", "no": "Rød", "lv": "Sarkana", "vi": "Đỏ", "he": "אדום", "ms": "Merah", "id": "Merah", "fa": "قرمز", "be": "Чырвоны", "ne": "रातो", "th": "แดง", "uz": "Qizil", "am": "ቀይ", "sa": "रक्तः", "ga": "Dearg", "ka": "წითელი", "kh": "ក្រហម" },
+  "Orange": { "zh": "橙色", "ja": "オレンジ", "ko": "주황", "fr": "Orange", "it": "Arancione", "es": "Naranja", "zh-tw": "橙色", "de": "Orange", "pt": "Laranja", "ru": "Оранжевый", "uk": "Помаранчевий", "pl": "Pomarańczowy", "nl": "Oranje", "tr": "Turuncu", "pt-br": "Laranja", "cs": "Oranžová", "sk": "Oranžová", "da": "Orange", "ar": "برتقالي", "sr": "Наранџаста", "bn": "কমলা", "ca": "Taronja", "el": "Πορτοκαλί", "ro": "Portocaliu", "sv": "Orange", "fi": "Oranssi", "hu": "Narancs", "sq": "Portokalli", "no": "Oransje", "lv": "Oranža", "vi": "Cam", "he": "כתום", "ms": "Jingga", "id": "Oranye", "fa": "نارنجی", "be": "Аранжавы", "ne": "सुन्तला", "th": "ส้ม", "uz": "To'q sariq", "am": "ብርቱካናማ", "sa": "नारङ्गः", "ga": "Oráiste", "ka": "ნარინჯისფერი", "kh": "ទឹកក្រូច" },
+  "Yellow": { "zh": "黄色", "ja": "黄", "ko": "노랑", "fr": "Jaune", "it": "Giallo", "es": "Amarillo", "zh-tw": "黃色", "de": "Gelb", "pt": "Amarelo", "ru": "Жёлтый", "uk": "Жовтий", "pl": "Żółty", "nl": "Geel", "tr": "Sarı", "pt-br": "Amarelo", "cs": "Žlutá", "sk": "Žltá", "da": "Gul", "ar": "أصفر", "sr": "Жута", "bn": "হলুদ", "ca": "Groc", "el": "Κίτρινο", "ro": "Galben", "sv": "Gul", "fi": "Keltainen", "hu": "Sárga", "sq": "E verdhë", "no": "Gul", "lv": "Dzeltena", "vi": "Vàng", "he": "צהוב", "ms": "Kuning", "id": "Kuning", "fa": "زرد", "be": "Жоўты", "ne": "पहेँलो", "th": "เหลือง", "uz": "Sariq", "am": "ቢጫ", "sa": "पीतः", "ga": "Buí", "ka": "ყვითელი", "kh": "លឿង" },
+  "Green": { "zh": "绿色", "ja": "緑", "ko": "초록", "fr": "Vert", "it": "Verde", "es": "Verde", "zh-tw": "綠色", "de": "Grün", "pt": "Verde", "ru": "Зелёный", "uk": "Зелений", "pl": "Zielony", "nl": "Groen", "tr": "Yeşil", "pt-br": "Verde", "cs": "Zelená", "sk": "Zelená", "da": "Grøn", "ar": "أخضر", "sr": "Зелена", "bn": "সবুজ", "ca": "Verd", "el": "Πράσινο", "ro": "Verde", "sv": "Grön", "fi": "Vihreä", "hu": "Zöld", "sq": "E gjelbër", "no": "Grønn", "lv": "Zaļa", "vi": "Xanh lá", "he": "ירוק", "ms": "Hijau", "id": "Hijau", "fa": "سبز", "be": "Зялёны", "ne": "हरियो", "th": "เขียว", "uz": "Yashil", "am": "አረንጓዴ", "sa": "हरितः", "ga": "Glas", "ka": "მწვანე", "kh": "បៃតង" },
+  "Aqua": { "zh": "青色", "ja": "青緑", "ko": "청록", "fr": "Turquoise", "it": "Acquamarina", "es": "Aguamarina", "zh-tw": "青色", "de": "Türkis", "pt": "Água-marinha", "ru": "Бирюзовый", "uk": "Бірюзовий", "pl": "Turkusowy", "nl": "Turkoois", "tr": "Camgöbeği", "pt-br": "Água-marinha", "cs": "Tyrkysová", "sk": "Tyrkysová", "da": "Turkis", "ar": "فيروزي", "sr": "Тиркизна", "bn": "নীলচে সবুজ", "ca": "Aiguamarina", "el": "Γαλαζοπράσινο", "ro": "Turcoaz", "sv": "Turkos", "fi": "Turkoosi", "hu": "Türkiz", "sq": "Bruz", "no": "Blågrønn", "lv": "Tirkīza", "vi": "Xanh ngọc", "he": "טורקיז", "ms": "Hijau kebiruan", "id": "Hijau toska", "fa": "فیروزه‌ای", "be": "Бірузовы", "ne": "नीलो-हरियो", "th": "เขียวน้ำทะเล", "uz": "Feruza", "am": "ሰማያዊ አረንጓዴ", "sa": "नीलहरितः", "ga": "Turcaid", "ka": "ფირუზისფერი", "kh": "ខៀវបៃតង" },
+  "Blue": { "zh": "蓝色", "ja": "青", "ko": "파랑", "fr": "Bleu", "it": "Blu", "es": "Azul", "zh-tw": "藍色", "de": "Blau", "pt": "Azul", "ru": "Синий", "uk": "Синій", "pl": "Niebieski", "nl": "Blauw", "tr": "Mavi", "pt-br": "Azul", "cs": "Modrá", "sk": "Modrá", "da": "Blå", "ar": "أزرق", "sr": "Плава", "bn": "নীল", "ca": "Blau", "el": "Μπλε", "ro": "Albastru", "sv": "Blå", "fi": "Sininen", "hu": "Kék", "sq": "Blu", "no": "Blå", "lv": "Zila", "vi": "Xanh dương", "he": "כחול", "ms": "Biru", "id": "Biru", "fa": "آبی", "be": "Сіні", "ne": "नीलो", "th": "น้ำเงิน", "uz": "Ko'k", "am": "ሰማያዊ", "sa": "नीलः", "ga": "Gorm", "ka": "ლურჯი", "kh": "ខៀវ" },
+  "Purple": { "zh": "紫色", "ja": "紫", "ko": "보라", "fr": "Violet", "it": "Viola", "es": "Morado", "zh-tw": "紫色", "de": "Violett", "pt": "Roxo", "ru": "Фиолетовый", "uk": "Фіолетовий", "pl": "Fioletowy", "nl": "Paars", "tr": "Mor", "pt-br": "Roxo", "cs": "Fialová", "sk": "Fialová", "da": "Lilla", "ar": "بنفسجي", "sr": "Љубичаста", "bn": "বেগুনি", "ca": "Lila", "el": "Μωβ", "ro": "Violet", "sv": "Lila", "fi": "Violetti", "hu": "Lila", "sq": "Vjollcë", "no": "Lilla", "lv": "Violeta", "vi": "Tím", "he": "סגול", "ms": "Ungu", "id": "Ungu", "fa": "بنفش", "be": "Фіялетавы", "ne": "बैजनी", "th": "ม่วง", "uz": "Binafsha", "am": "ሐምራዊ", "sa": "नीललोहितः", "ga": "Corcra", "ka": "იისფერი", "kh": "ស្វាយ" },
+  "Pin files and folders to the top of their folder in the file explorer, and give any item an icon and a color. Right-click an item in the file explorer to begin. Pinned items are set one size larger, and a gap follows them.": { "zh": "将文件和文件夹置顶于文件列表中其所属文件夹的最上方，并可为任意项目设置图标与颜色。在文件列表中右键单击一个项目即可开始。置顶项目的字号大一级，其后留出一段空白。", "ja": "ファイルやフォルダを、ファイルエクスプローラでそれぞれのフォルダの先頭にピン留めし、どの項目にもアイコンと色を付けられます。ファイルエクスプローラで項目を右クリックして始めてください。ピン留めした項目は一段大きなサイズで組まれ、その後に余白が入ります。", "ko": "파일 탐색기에서 파일과 폴더를 해당 폴더의 맨 위에 고정하고, 어떤 항목에든 아이콘과 색상을 지정합니다. 시작하려면 파일 탐색기에서 항목을 마우스 오른쪽 버튼으로 클릭하세요. 고정된 항목은 한 단계 큰 크기로 조판되며, 그 뒤에 여백이 이어집니다.", "fr": "Épinglez fichiers et dossiers en tête de leur dossier dans l'explorateur de fichiers, et donnez à tout élément une icône et une couleur. Pour commencer, faites un clic droit sur un élément de l'explorateur de fichiers. Les éléments épinglés sont composés un corps au-dessus, et un blanc les suit.", "it": "Appunta file e cartelle in cima alla loro cartella in Esplora file, e assegna a qualsiasi elemento un'icona e un colore. Per cominciare, fai clic destro su un elemento in Esplora file. Gli elementi appuntati sono composti in un corpo più grande, e sono seguiti da uno spazio bianco.", "es": "Fija archivos y carpetas en la parte superior de su carpeta en el explorador de archivos, y asigna a cualquier elemento un icono y un color. Para empezar, haz clic derecho en un elemento del explorador de archivos. Los elementos fijados se componen un cuerpo mayor, y los sigue un espacio en blanco.", "zh-tw": "將檔案與資料夾釘選在檔案瀏覽器中其所屬資料夾的最上方，並可為任何項目設定圖示與顏色。在檔案瀏覽器中以右鍵點按項目即可開始。釘選項目的字級大一級，其後留出一段空白。", "de": "Heftet Dateien und Ordner im Dateiexplorer oben in ihrem Ordner an und gibt jedem Eintrag ein Symbol und eine Farbe. Zum Beginnen einen Eintrag im Dateiexplorer mit der rechten Maustaste anklicken. Angeheftete Einträge werden einen Grad größer gesetzt, und ihnen folgt ein Abstand.", "pt": "Fixe ficheiros e pastas no topo da respetiva pasta no explorador de ficheiros, e atribua a qualquer item um ícone e uma cor. Para começar, clique com o botão direito num item do explorador de ficheiros. Os itens fixados são compostos num corpo acima, e seguidos de um espaço em branco.", "ru": "Закрепляйте файлы и папки в начале их папки в файловом менеджере и назначайте любому элементу иконку и цвет. Чтобы начать, щёлкните элемент в файловом менеджере правой кнопкой мыши. Закреплённые элементы набираются на один кегль крупнее, а после них следует отбивка.", "uk": "Закріплюйте файли й папки на початку їхньої папки у файловому менеджері та призначайте будь-якому елементу іконку й колір. Щоб почати, клацніть елемент у файловому менеджері правою кнопкою миші. Закріплені елементи набираються на один кегль більшими, а після них іде відбивка.", "pl": "Przypinaj pliki i foldery na górze ich folderu w eksploratorze plików i nadawaj dowolnemu elementowi ikonkę oraz kolor. Aby zacząć, kliknij element prawym przyciskiem myszy w eksploratorze plików. Przypięte elementy są składane o stopień większym krojem, a po nich następuje odstęp.", "nl": "Zet bestanden en mappen in de verkenner bovenaan hun map vast, en geef elk item een icoon en een kleur. Klik met de rechtermuisknop op een item in de verkenner om te beginnen. Vastgezette items worden een korps groter gezet, en worden gevolgd door witruimte.", "tr": "Dosya Gezgini'nde dosya ve klasörleri bulundukları klasörün en üstüne iğneleyin ve her öğeye bir simge ile bir renk verin. Başlamak için Dosya Gezgini'nde bir öğeye sağ tıklayın. İğnelenmiş öğeler bir boy büyük dizilir; ardından bir boşluk gelir.", "pt-br": "Fixe arquivos e pastas no topo da pasta deles no explorador de arquivos, e dê a qualquer item um ícone e uma cor. Para começar, clique com o botão direito em um item do explorador de arquivos. Os itens fixados são compostos um corpo acima, e seguidos de um espaço em branco.", "cs": "Připněte soubory a složky na začátek jejich složky v průzkumníku souborů a dejte libovolné položce ikonu a barvu. Začněte kliknutím pravým tlačítkem na položku v průzkumníku souborů. Připnuté položky se sázejí o stupeň větší a následuje za nimi mezera.", "sk": "Pripnite súbory a priečinky na začiatok ich priečinka v prieskumníkovi súborov a dajte ľubovoľnej položke ikonu a farbu. Začnite kliknutím pravým tlačidlom na položku v prieskumníkovi súborov. Pripnuté položky sa sádžu o stupeň väčšie a nasleduje za nimi medzera.", "da": "Fastgør filer og mapper øverst i deres mappe i filstifinderen, og giv ethvert element et ikon og en farve. Højreklik på et element i filstifinderen for at begynde. Fastgjorte elementer sættes én grad større, og et mellemrum følger efter dem.", "ar": "ثبّت الملفات والمجلدات في أعلى مجلدها في مستكشف الملفات، وامنح أي عنصر أيقونة ولونًا. للبدء، انقر بزر الفأرة الأيمن على عنصر في مستكشف الملفات. تُصَفّ العناصر المثبّتة بحجم أكبر بدرجة واحدة، وتليها مسافة فارغة.", "sr": "Прикачите фајлове и фасцикле на врх њихове фасцикле у претраживачу фајлова и доделите било којој ставци икону и боју. Да бисте почели, кликните десним тастером миша на ставку у претраживачу фајлова. Прикачене ставке слажу се за једну величину крупније, а за њима следи размак.", "bn": "ফাইল এক্সপ্লোরারে ফাইল ও ফোল্ডারকে তাদের ফোল্ডারের শীর্ষে পিন করুন, এবং যেকোনো আইটেমকে একটি আইকন ও একটি রঙ দিন। শুরু করতে ফাইল এক্সপ্লোরারে কোনো আইটেমে ডান-ক্লিক করুন। পিন করা আইটেমগুলো এক মাপ বড় করে সেট হয়, এবং তাদের পরে একটি ফাঁকা জায়গা থাকে।", "ca": "Fixa fitxers i carpetes a dalt de tot de la seva carpeta a l’explorador de fitxers, i dona a qualsevol element una icona i un color. Per començar, fes clic amb el botó dret sobre un element de l’explorador de fitxers. Els elements fixats es componen un cos més gran, i els segueix un espai en blanc.", "el": "Καρφιτσώστε αρχεία και φακέλους στην κορυφή του φακέλου τους στην Εξερεύνηση Αρχείων και δώστε σε οποιοδήποτε στοιχείο ένα εικονίδιο και ένα χρώμα. Για να ξεκινήσετε, κάντε δεξί κλικ σε ένα στοιχείο στην Εξερεύνηση Αρχείων. Τα καρφιτσωμένα στοιχεία στοιχειοθετούνται ένα μέγεθος μεγαλύτερα, και ακολουθεί ένα κενό.", "ro": "Fixați fișiere și dosare în partea de sus a dosarului lor în exploratorul de fișiere și dați oricărui element o pictogramă și o culoare. Pentru a începe, faceți clic dreapta pe un element din exploratorul de fișiere. Elementele fixate sunt culese cu un corp mai mare, iar după ele urmează un spațiu liber.", "sv": "Fäst filer och mappar överst i sin mapp i filutforskaren, och ge vilket objekt som helst en ikon och en färg. Högerklicka på ett objekt i filutforskaren för att börja. Fästa objekt sätts en grad större, och följs av ett mellanrum.", "fi": "Kiinnitä tiedostoja ja kansioita kansionsa ylimmiksi tiedostoselaimessa ja anna mille tahansa kohteelle kuvake ja väri. Aloita napsauttamalla kohdetta hiiren oikealla painikkeella tiedostoselaimessa. Kiinnitetyt kohteet ladotaan kokoa suurempina, ja niiden jälkeen jää väli.", "hu": "Rögzítsen fájlokat és mappákat a mappájuk tetejére a fájlkezelőben, és adjon bármely elemnek ikont és színt. A kezdéshez kattintson a jobb gombbal egy elemre a fájlkezelőben. A rögzített elemeket egy fokozattal nagyobb méretben szedi, utánuk pedig térköz következik.", "sq": "Ngulitni skedarë dhe dosje në krye të dosjes së tyre te eksploruesi i dokumenteve, dhe jepini çdo elementi një ikonë dhe një ngjyrë. Për të filluar, klikoni me të djathtën mbi një element te eksploruesi i dokumenteve. Elementet e ngulitura radhiten një madhësi më të mëdha, dhe pas tyre vjen një hapësirë.", "no": "Fest filer og mapper øverst i mappen sin i filutforskeren, og gi et hvilket som helst element et ikon og en farge. Høyreklikk et element i filutforskeren for å begynne. Festede elementer settes én grad større, og etter dem følger et mellomrom.", "lv": "Piespraudiet failus un mapes to mapes augšā failu pārlūkā un piešķiriet jebkuram vienumam ikonu un krāsu. Lai sāktu, failu pārlūkā ar peles labo pogu noklikšķiniet uz vienuma. Piespraustos vienumus saliek par vienu izmēru lielākus, un aiz tiem seko atstarpe.", "vi": "Ghim tệp và thư mục lên đầu thư mục chứa chúng trong trình duyệt tệp, và gán cho bất kỳ mục nào một biểu tượng cùng một màu. Nhấp chuột phải vào một mục trong trình duyệt tệp để bắt đầu. Các mục được ghim được sắp chữ lớn hơn một cỡ, theo sau là một khoảng trống.", "he": "הצמדת קבצים ותיקיות לראש התיקייה שלהם בסייר הקבצים, ומתן סמל וצבע לכל פריט. כדי להתחיל, יש ללחוץ לחיצה ימנית על פריט בסייר הקבצים. פריטים מוצמדים נסדרים בגודל אחד גדול יותר, ואחריהם בא רווח.", "ms": "Semat fail dan folder di bahagian atas folder masing-masing dalam peneroka fail, dan berikan ikon serta warna kepada mana-mana item. Klik kanan pada item dalam peneroka fail untuk bermula. Item yang disemat diset satu saiz lebih besar, dan satu ruang kosong mengikutinya.", "id": "Sematkan berkas dan folder di bagian atas foldernya di penjelajah berkas, dan beri ikon serta warna pada item apa pun. Klik kanan sebuah item di penjelajah berkas untuk memulai. Item yang disematkan disetel satu ukuran lebih besar, lalu diikuti sebuah jarak kosong.", "fa": "فایل‌ها و پوشه‌ها را در بالای پوشهٔ خودشان در مرورگر پرونده سنجاق کنید، و به هر موردی یک نماد و یک رنگ بدهید. برای شروع، روی یک مورد در مرورگر پرونده راست‌کلیک کنید. موردهای سنجاق‌شده یک اندازه بزرگ‌تر حروف‌چینی می‌شوند، و پس از آن‌ها فاصله‌ای می‌آید.", "be": "Замацоўвайце файлы і папкі ў пачатку іх папкі ў правадніку і прызначайце любому элементу значок і колер. Каб пачаць, пстрыкніце элемент у правадніку правай кнопкай мышы. Замацаваныя элементы набіраюцца на адзін кегль буйнейшымі, а пасля іх ідзе адбіўка.", "ne": "फाइल एक्सप्लोररमा फाइल र फोल्डरहरूलाई तिनका फोल्डरको सबैभन्दा माथि पिन गर्नुहोस्, र कुनै पनि वस्तुलाई आइकन र रङ दिनुहोस्। सुरु गर्न फाइल एक्सप्लोररमा कुनै वस्तुमा दायाँ-क्लिक गर्नुहोस्। पिन गरिएका वस्तुहरू एक आकार ठूलो गरी सेट गरिन्छन्, र तिनपछि एउटा खाली ठाउँ रहन्छ।", "th": "ปักหมุดไฟล์และโฟลเดอร์ไว้บนสุดของโฟลเดอร์ที่บรรจุอยู่ในตัวสำรวจไฟล์ และกำหนดไอคอนกับสีให้รายการใดก็ได้ คลิกขวาที่รายการในตัวสำรวจไฟล์เพื่อเริ่มต้น รายการที่ปักหมุดจะเรียงพิมพ์ด้วยขนาดใหญ่ขึ้นหนึ่งขั้น และมีช่องว่างตามหลัง", "uz": "Fayl menejerida fayl va jildlarni o'z jildining tepasiga qadang hamda istalgan elementga ikonka va rang bering. Boshlash uchun fayl menejeridagi elementni sichqonchaning o'ng tugmasi bilan bosing. Qadalgan elementlar bir o'lcham kattaroq teriladi, ulardan keyin esa bo'sh joy qoldiriladi.", "am": "በፋይል አሳሹ ውስጥ ፋይሎችንና አቃፊዎችን በአቃፊያቸው አናት ላይ ፒን ያድርጉ፣ ለማንኛውም ንጥል አይኮንና ቀለም ይስጡ። ለመጀመር በፋይል አሳሹ ውስጥ ያለን ንጥል በቀኝ ጠቅ ያድርጉ። ፒን የተደረጉ ንጥሎች በአንድ መጠን ተልቀው ይቀመጣሉ፤ ከእነሱም በኋላ ክፍተት ይከተላል።", "sa": "सञ्चयान्वेषके सञ्चयान् सञ्चिकाश्च स्वसञ्चिकायाः शीर्षे कीलयतु, किमपि वस्तु चित्रकेण वर्णेन च युनक्तु। आरब्धुं सञ्चयान्वेषके किञ्चिद् वस्तु दक्षिणक्लिकेन नुदतु। कीलितानि वस्तूनि एकेन परिमाणेन बृहत्तराणि मुद्र्यन्ते, तेषां पश्चात् च रिक्तस्थानं भवति।", "ga": "Bioráin comhaid agus fillteáin ag barr a bhfillteáin sa taiscéalaí comhad, agus tabhair deilbhín agus dath d'aon mhír. Deaschliceáil ar mhír sa taiscéalaí comhad chun tosú. Clóchuirtear míreanna bioránta méid amháin níos mó, agus leanann bearna iad.", "ka": "მიამაგრეთ ფაილები და საქაღალდეები მათი საქაღალდის თავში ფაილების მენეჯერში და მიანიჭეთ ნებისმიერ ელემენტს ხატულა და ფერი. დასაწყებად დააწკაპუნეთ მარჯვენა ღილაკით ელემენტზე ფაილების მენეჯერში. მიმაგრებული ელემენტები ერთი ზომით უფრო დიდი შრიფტით იწყობა, მათ შემდეგ კი შუალედი მოდის.", "kh": "ខ្ទាស់ឯកសារ និងថតនៅខាងលើនៃថតរបស់វា ក្នុងកម្មវិធីរុករកឯកសារ ហើយផ្ដល់រូបតំណាង និងពណ៌ដល់ធាតុណាមួយ។ ចុចកណ្ដុរស្ដាំលើធាតុមួយក្នុងកម្មវិធីរុករកឯកសារ ដើម្បីចាប់ផ្ដើម។ ធាតុដែលបានខ្ទាស់ត្រូវបានវាយអក្សរធំជាងមួយកម្រិត ហើយមានចន្លោះទទេមួយនៅបន្ទាប់។" },
+  "Import from File Explorer++ and Iconize": { "zh": "从 File Explorer++ 和 Iconize 导入", "ja": "File Explorer++ と Iconize からインポート", "ko": "File Explorer++ 및 Iconize에서 가져오기", "fr": "Importer depuis File Explorer++ et Iconize", "it": "Importa da File Explorer++ e Iconize", "es": "Importar desde File Explorer++ e Iconize", "zh-tw": "從 File Explorer++ 與 Iconize 匯入", "de": "Aus File Explorer++ und Iconize importieren", "pt": "Importar do File Explorer++ e do Iconize", "ru": "Импорт из File Explorer++ и Iconize", "uk": "Імпорт із File Explorer++ та Iconize", "pl": "Importuj z File Explorer++ i Iconize", "nl": "Importeren uit File Explorer++ en Iconize", "tr": "File Explorer++ ve Iconize'dan içe aktar", "pt-br": "Importar do File Explorer++ e do Iconize", "cs": "Importovat z File Explorer++ a Iconize", "sk": "Importovať z File Explorer++ a Iconize", "da": "Importér fra File Explorer++ og Iconize", "ar": "الاستيراد من File Explorer++ وIconize", "sr": "Увоз из File Explorer++ и Iconize", "bn": "File Explorer++ ও Iconize থেকে ইমপোর্ট করুন", "ca": "Importa des de File Explorer++ i Iconize", "el": "Εισαγωγή από File Explorer++ και Iconize", "ro": "Importă din File Explorer++ și Iconize", "sv": "Importera från File Explorer++ och Iconize", "fi": "Tuo File Explorer++:sta ja Iconizesta", "hu": "Importálás a File Explorer++ és az Iconize bővítményből", "sq": "Importo nga File Explorer++ dhe Iconize", "no": "Importer fra File Explorer++ og Iconize", "lv": "Importēt no File Explorer++ un Iconize", "vi": "Nhập từ File Explorer++ và Iconize", "he": "ייבוא מ-File Explorer++ ומ-Iconize", "ms": "Import daripada File Explorer++ dan Iconize", "id": "Impor dari File Explorer++ dan Iconize", "fa": "درون‌ریزی از File Explorer++ و Iconize", "be": "Імпарт з File Explorer++ і Iconize", "ne": "File Explorer++ र Iconize बाट आयात गर्नुहोस्", "th": "นำเข้าจาก File Explorer++ และ Iconize", "uz": "File Explorer++ va Iconize'dan import qilish", "am": "ከFile Explorer++ እና ከIconize አስመጣ", "sa": "File Explorer++ तथा Iconize इत्येताभ्याम् आयातः", "ga": "Iompórtáil ó File Explorer++ agus Iconize", "ka": "იმპორტი File Explorer++-დან და Iconize-დან", "kh": "នាំចូលពី File Explorer++ និង Iconize" },
+  "Copies the pins and icons already set up in those two plugins, if they are installed in this vault. Their own settings are left as they are; turn the two plugins off afterwards so that nothing is drawn twice.": { "zh": "复制这两个插件中已经设置好的置顶与图标（如果它们已安装在本库中）。它们自身的设置保持不变；导入后请关闭这两个插件，以免同一内容绘制两次。", "ja": "この二つのプラグインがこの Vault にインストールされていれば、そこで設定済みのピンとアイコンを複製します。プラグイン自体の設定はそのまま残ります。二重に描画されないよう、インポート後は二つのプラグインをオフにしてください。", "ko": "두 플러그인이 이 볼트에 설치되어 있으면, 그 플러그인에서 이미 설정해 둔 고정 항목과 아이콘을 복사합니다. 두 플러그인 자체의 설정은 그대로 남습니다. 같은 내용이 두 번 그려지지 않도록 가져온 뒤에는 두 플러그인을 끄세요.", "fr": "Copie les épingles et les icônes déjà définies dans ces deux modules, s'ils sont installés dans ce coffre. Leurs propres réglages restent inchangés ; désactivez ensuite les deux modules afin que rien ne soit dessiné deux fois.", "it": "Copia gli elementi appuntati e le icone già impostati in quei due plugin, se sono installati in questo vault. Le loro impostazioni restano invariate; disattiva poi i due plugin, così che nulla venga disegnato due volte.", "es": "Copia los elementos fijados y los iconos ya configurados en esos dos complementos, si están instalados en esta bóveda. Sus propios ajustes quedan como están; desactiva después los dos complementos para que nada se dibuje dos veces.", "zh-tw": "複製這兩個外掛中已經設定好的釘選項目與圖示（若它們已安裝在此庫中）。它們本身的設定維持不變；匯入後請關閉這兩個外掛，以免同樣的內容繪製兩次。", "de": "Übernimmt die bereits in diesen beiden Plugins eingerichteten Anheftungen und Symbole, sofern sie in diesem Vault installiert sind. Deren eigene Einstellungen bleiben unverändert; die beiden Plugins danach deaktivieren, damit nichts doppelt gezeichnet wird.", "pt": "Copia as fixações e os ícones já configurados nessas duas extensões, se estiverem instaladas neste cofre. As definições delas ficam como estão; desative depois as duas extensões para que nada seja desenhado duas vezes.", "ru": "Копирует закрепления и иконки, уже настроенные в этих двух плагинах, если они установлены в этом хранилище. Их собственные настройки остаются без изменений; после этого отключите оба плагина, чтобы ничего не отрисовывалось дважды.", "uk": "Копіює закріплення й іконки, уже налаштовані в цих двох плагінах, якщо їх установлено в цьому сховищі. Їхні власні налаштування залишаються без змін; після цього вимкніть обидва плагіни, щоб нічого не малювалося двічі.", "pl": "Kopiuje przypięcia i ikonki już skonfigurowane w tych dwóch wtyczkach, jeśli są zainstalowane w tym magazynie. Ich własne ustawienia pozostają bez zmian; następnie wyłącz obie wtyczki, aby nic nie było rysowane dwukrotnie.", "nl": "Kopieert de vastgezette items en iconen die al in die twee plug-ins zijn ingesteld, als ze in deze kluis zijn geïnstalleerd. Hun eigen instellingen blijven zoals ze zijn; schakel de twee plug-ins daarna uit, zodat niets twee keer wordt getekend.", "tr": "Bu kasada yüklüyse, o iki eklentide önceden ayarlanmış iğnelemeleri ve simgeleri kopyalar. Eklentilerin kendi ayarlarına dokunulmaz; hiçbir şeyin iki kez çizilmemesi için ardından iki eklentiyi de kapatın.", "pt-br": "Copia as fixações e os ícones já configurados nesses dois plugins, se estiverem instalados neste cofre. As configurações deles continuam como estão; depois desative os dois plugins para que nada seja desenhado duas vezes.", "cs": "Zkopíruje připnutí a ikony, které jsou už nastavené v těchto dvou pluginech, pokud jsou v tomto trezoru nainstalované. Jejich vlastní nastavení zůstane beze změny; oba pluginy poté vypněte, aby se nic nevykreslovalo dvakrát.", "sk": "Skopíruje pripnutia a ikony, ktoré sú už nastavené v týchto dvoch pluginoch, ak sú v tomto trezore nainštalované. Ich vlastné nastavenia zostanú bez zmeny; oba pluginy potom vypnite, aby sa nič nevykresľovalo dvakrát.", "da": "Kopierer de fastgørelser og ikoner, der allerede er sat op i de to plugins, hvis de er installeret i dette hvælv. Deres egne indstillinger forbliver som de er; slå bagefter de to plugins fra, så intet tegnes to gange.", "ar": "ينسخ التثبيتات والأيقونات المعدّة مسبقًا في هاتين الإضافتين، إن كانتا منصّبتين في هذه الخزنة. تبقى إعداداتهما على حالها؛ عطّل الإضافتين بعد ذلك كي لا يُرسم شيء مرتين.", "sr": "Копира прикачене ставке и иконе које су већ подешене у та два додатка, ако су инсталирани у овом трезору. Њихова сопствена подешавања остају непромењена; након тога искључите оба додатка, како се ништа не би исцртавало двапут.", "bn": "ওই দুটি প্লাগইন এই ভল্টে ইনস্টল করা থাকলে, সেগুলোতে আগে থেকে সেট করা পিন ও আইকন কপি করে। সেগুলোর নিজস্ব সেটিংস যেমন আছে তেমনই থাকে; পরে দুটি প্লাগইন বন্ধ করে দিন, যাতে কিছুই দুবার আঁকা না হয়।", "ca": "Copia els elements fixats i les icones ja configurats en aquests dos connectors, si estan instal·lats en aquest magatzem. La seva pròpia configuració queda tal com està; després desactiva els dos connectors perquè res no es dibuixi dues vegades.", "el": "Αντιγράφει τα καρφιτσώματα και τα εικονίδια που έχουν ήδη οριστεί σε αυτά τα δύο πρόσθετα, εφόσον είναι εγκατεστημένα σε αυτό το θησαυροφυλάκιο. Οι δικές τους ρυθμίσεις μένουν ως έχουν· απενεργοποιήστε έπειτα τα δύο πρόσθετα, ώστε να μη σχεδιάζεται τίποτα δύο φορές.", "ro": "Copiază fixările și pictogramele deja configurate în aceste două extensii, dacă sunt instalate în acest seif. Setările lor rămân neschimbate; dezactivați apoi cele două extensii, astfel încât nimic să nu fie desenat de două ori.", "sv": "Kopierar de fästningar och ikoner som redan har ställts in i de två insticksprogrammen, om de är installerade i detta valv. Deras egna inställningar lämnas som de är; stäng sedan av de två insticksprogrammen så att inget ritas två gånger.", "fi": "Kopioi kiinnitykset ja kuvakkeet, jotka on jo määritetty näissä kahdessa lisäosassa, jos ne on asennettu tähän holviin. Niiden omat asetukset jätetään ennalleen; poista kaksi lisäosaa käytöstä tämän jälkeen, jotta mitään ei piirretä kahdesti.", "hu": "Átmásolja a két bővítményben már beállított rögzítéseket és ikonokat, ha azok telepítve vannak ebben a tárolóban. Saját beállításaik változatlanok maradnak; utána kapcsolja ki a két bővítményt, hogy semmi ne jelenjen meg kétszer.", "sq": "Kopjon ngulitjet dhe ikonat e caktuara tashmë në ato dy shtojca, nëse janë të instaluara në këtë vault. Cilësimet e tyre lihen siç janë; çaktivizoni më pas të dy shtojcat, që asgjë të mos vizatohet dy herë.", "no": "Kopierer festingene og ikonene som allerede er satt opp i disse to utvidelsene, dersom de er installert i dette hvelvet. Deres egne innstillinger blir stående som de er; slå av de to utvidelsene etterpå, slik at ingenting tegnes to ganger.", "lv": "Kopē piespraudumus un ikonas, kas jau iestatīti šajos divos spraudņos, ja tie ir instalēti šajā krātuvē. To pašu iestatījumi paliek nemainīti; pēc tam izslēdziet abus spraudņus, lai nekas netiktu zīmēts divreiz.", "vi": "Sao chép các ghim và biểu tượng đã được thiết lập sẵn trong hai plugin đó, nếu chúng được cài trong kho lưu trữ này. Cài đặt riêng của chúng được giữ nguyên; sau đó hãy tắt hai plugin này để không có gì bị vẽ hai lần.", "he": "מעתיק את ההצמדות והסמלים שכבר הוגדרו בשני התוספים האלה, אם הם מותקנים בכספת זו. ההגדרות שלהם נשארות כפי שהן; לאחר מכן יש לכבות את שני התוספים, כדי ששום דבר לא יצויר פעמיים.", "ms": "Menyalin semat dan ikon yang telah disediakan dalam kedua-dua pemalam itu, jika ia dipasang dalam vault ini. Tetapan kedua-dua pemalam itu sendiri dibiarkan seperti sedia ada; matikan kedua-dua pemalam selepas itu supaya tiada apa-apa dilukis dua kali.", "id": "Menyalin sematan dan ikon yang sudah diatur di kedua plugin itu, jika keduanya terpasang di vault ini. Pengaturan kedua plugin itu sendiri dibiarkan apa adanya; matikan kedua plugin tersebut sesudahnya agar tidak ada yang tergambar dua kali.", "fa": "سنجاق‌ها و نمادهایی را که پیش‌تر در آن دو افزونه تنظیم شده‌اند کپی می‌کند، اگر در این Vault نصب باشند. تنظیمات خود آن‌ها دست‌نخورده می‌ماند؛ پس از آن، هر دو افزونه را خاموش کنید تا چیزی دو بار کشیده نشود.", "be": "Капіруе замацаванні і значкі, ужо наладжаныя ў гэтых двух плагінах, калі яны ўсталяваныя ў гэтым сховішчы. Іх уласныя налады застаюцца без змен; пасля гэтага выключыце абодва плагіны, каб нічога не малявалася двойчы.", "ne": "यदि ती दुई प्लगइनहरू यस भल्टमा स्थापना गरिएका छन् भने, तिनमा पहिल्यै सेट गरिएका पिन र आइकनहरू प्रतिलिपि गर्छ। तिनका आफ्नै सेटिङहरू जस्ताको तस्तै रहन्छन्; केही पनि दुई पटक नकोरियोस् भनेर त्यसपछि ती दुई प्लगइनहरू बन्द गर्नुहोस्।", "th": "คัดลอกหมุดและไอคอนที่ตั้งไว้แล้วในปลั๊กอินทั้งสองนั้น หากติดตั้งอยู่ในห้องนิรภัยนี้ การตั้งค่าของปลั๊กอินทั้งสองจะคงไว้ตามเดิม หลังจากนั้นให้ปิดใช้งานปลั๊กอินทั้งสองเพื่อไม่ให้มีสิ่งใดถูกวาดซ้ำสองครั้ง", "uz": "Agar ushbu omborga o'rnatilgan bo'lsa, o'sha ikki plaginda allaqachon sozlangan qadashlar va ikonkalarni nusxalaydi. Ularning o'z sozlamalari o'zgarishsiz qoladi; hech narsa ikki marta chizilmasligi uchun keyin ikkala plaginni o'chiring.", "am": "በዚህ ቮልት ውስጥ ከተጫኑ፣ በእነዚያ ሁለት ተጨማሪ ፕሮግራሞች ውስጥ አስቀድመው የተዘጋጁትን ፒን የተደረጉ ንጥሎችና አይኮኖች ይቀዳል። የራሳቸው ቅንብሮች እንዳሉ ይቀራሉ፤ ምንም ነገር ሁለት ጊዜ እንዳይሳል ከዚያ በኋላ ሁለቱን ተጨማሪ ፕሮግራሞች ያሰናክሉ።", "sa": "यदि एतौ द्वौ प्लगिनौ अस्मिन् भाण्डागारे स्थापितौ स्तः, तर्हि तयोः पूर्वमेव निर्धारितानि कीलनानि चित्रकाणि च प्रतिलिखति। तयोः स्वकीयाः विन्यासाः यथावत् तिष्ठन्ति; किमपि द्विवारं न चित्र्येत इति ततः परं तौ द्वौ प्लगिनौ निष्क्रियौ करोतु।", "ga": "Cóipeálann sé na bioráin agus na deilbhíní atá socraithe cheana féin sa dá bhreiseán sin, má tá siad suiteáilte sa stór seo. Fágtar a socruithe féin mar atá; múch an dá bhreiseán ina dhiaidh sin ionas nach dtarraingeofar aon rud faoi dhó.", "ka": "აკოპირებს იმ ორ დანამატში უკვე დაყენებულ მიმაგრებებსა და ხატულებს, თუ ისინი ამ საცავშია დაინსტალირებული. მათი საკუთარი პარამეტრები უცვლელი რჩება; შემდეგ გამორთეთ ორივე დანამატი, რომ არაფერი ორჯერ არ დაიხატოს.", "kh": "ចម្លងការខ្ទាស់ និងរូបតំណាងដែលបានកំណត់រួចហើយក្នុងកម្មវិធីជំនួយទាំងពីរនោះ ប្រសិនបើវាត្រូវបានដំឡើងក្នុងឃ្លាំងនេះ។ ការកំណត់ផ្ទាល់របស់វានៅដដែល។ បន្ទាប់មក សូមបិទកម្មវិធីជំនួយទាំងពីរ ដើម្បីកុំឱ្យមានអ្វីត្រូវបានគូរពីរដង។" },
+  "Import": { "zh": "导入", "ja": "インポート", "ko": "가져오기", "fr": "Importer", "it": "Importa", "es": "Importar", "zh-tw": "匯入", "de": "Importieren", "pt": "Importar", "ru": "Импортировать", "uk": "Імпортувати", "pl": "Importuj", "nl": "Importeren", "tr": "İçe aktar", "pt-br": "Importar", "cs": "Importovat", "sk": "Importovať", "da": "Importér", "ar": "استيراد", "sr": "Увези", "bn": "ইমপোর্ট করুন", "ca": "Importa", "el": "Εισαγωγή", "ro": "Importă", "sv": "Importera", "fi": "Tuo", "hu": "Importálás", "sq": "Importo", "no": "Importer", "lv": "Importēt", "vi": "Nhập", "he": "ייבוא", "ms": "Import", "id": "Impor", "fa": "درون‌ریزی", "be": "Імпартаваць", "ne": "आयात गर्नुहोस्", "th": "นำเข้า", "uz": "Import qilish", "am": "አስመጣ", "sa": "आयातयतु", "ga": "Iompórtáil", "ka": "იმპორტი", "kh": "នាំចូល" },
+  "Pins imported": { "zh": "已导入置顶", "ja": "インポートしたピン", "ko": "가져온 고정 항목", "fr": "Épingles importées", "it": "Elementi appuntati importati", "es": "Elementos fijados importados", "zh-tw": "已匯入釘選項目", "de": "Anheftungen importiert", "pt": "Fixações importadas", "ru": "Импортировано закреплений", "uk": "Імпортовано закріплень", "pl": "Zaimportowane przypięcia", "nl": "Vastgezette items geïmporteerd", "tr": "İçe aktarılan iğnelemeler", "pt-br": "Fixações importadas", "cs": "Importovaná připnutí", "sk": "Importované pripnutia", "da": "Fastgørelser importeret", "ar": "التثبيتات المستوردة", "sr": "Увезене прикачене ставке", "bn": "ইমপোর্ট করা পিন", "ca": "Elements fixats importats", "el": "Εισαγμένα καρφιτσώματα", "ro": "Fixări importate", "sv": "Fästningar importerade", "fi": "Tuodut kiinnitykset", "hu": "Importált rögzítések", "sq": "Ngulitje të importuara", "no": "Importerte festinger", "lv": "Importētie piespraudumi", "vi": "Số ghim đã nhập", "he": "הצמדות שיובאו", "ms": "Semat diimport", "id": "Sematan diimpor", "fa": "سنجاق‌های درون‌ریزی‌شده", "be": "Імпартавана замацаванняў", "ne": "आयात गरिएका पिनहरू", "th": "หมุดที่นำเข้า", "uz": "Import qilingan qadashlar", "am": "የመጡ ፒን የተደረጉ ንጥሎች", "sa": "आयातितानि कीलनानि", "ga": "Bioráin iompórtáilte", "ka": "იმპორტირებული მიმაგრებები", "kh": "ការខ្ទាស់ដែលបាននាំចូល" },
+  "Icons imported": { "zh": "已导入图标", "ja": "インポートしたアイコン", "ko": "가져온 아이콘", "fr": "Icônes importées", "it": "Icone importate", "es": "Iconos importados", "zh-tw": "已匯入圖示", "de": "Symbole importiert", "pt": "Ícones importados", "ru": "Импортировано иконок", "uk": "Імпортовано іконок", "pl": "Zaimportowane ikonki", "nl": "Iconen geïmporteerd", "tr": "İçe aktarılan simgeler", "pt-br": "Ícones importados", "cs": "Importované ikony", "sk": "Importované ikony", "da": "Ikoner importeret", "ar": "الأيقونات المستوردة", "sr": "Увезене иконе", "bn": "ইমপোর্ট করা আইকন", "ca": "Icones importades", "el": "Εισαγμένα εικονίδια", "ro": "Pictograme importate", "sv": "Ikoner importerade", "fi": "Tuodut kuvakkeet", "hu": "Importált ikonok", "sq": "Ikona të importuara", "no": "Importerte ikoner", "lv": "Importētās ikonas", "vi": "Số biểu tượng đã nhập", "he": "סמלים שיובאו", "ms": "Ikon diimport", "id": "Ikon diimpor", "fa": "نمادهای درون‌ریزی‌شده", "be": "Імпартавана значкоў", "ne": "आयात गरिएका आइकनहरू", "th": "ไอคอนที่นำเข้า", "uz": "Import qilingan ikonkalar", "am": "የመጡ አይኮኖች", "sa": "आयातितानि चित्रकाणि", "ga": "Deilbhíní iompórtáilte", "ka": "იმპორტირებული ხატულები", "kh": "រូបតំណាងដែលបាននាំចូល" },
+  "Could not be imported": { "zh": "无法导入", "ja": "インポートできなかった項目", "ko": "가져오지 못한 항목", "fr": "Importation impossible", "it": "Impossibile importare", "es": "No se pudieron importar", "zh-tw": "無法匯入", "de": "Nicht importierbar", "pt": "Não foi possível importar", "ru": "Не удалось импортировать", "uk": "Не вдалося імпортувати", "pl": "Nie udało się zaimportować", "nl": "Kon niet worden geïmporteerd", "tr": "İçe aktarılamayanlar", "pt-br": "Não foi possível importar", "cs": "Nepodařilo se importovat", "sk": "Nepodarilo sa importovať", "da": "Kunne ikke importeres", "ar": "تعذّر استيرادها", "sr": "Није могло да се увезе", "bn": "ইমপোর্ট করা যায়নি", "ca": "No s’han pogut importar", "el": "Δεν ήταν δυνατή η εισαγωγή", "ro": "Nu au putut fi importate", "sv": "Kunde inte importeras", "fi": "Ei voitu tuoda", "hu": "Nem sikerült importálni", "sq": "Nuk mund të importoheshin", "no": "Kunne ikke importeres", "lv": "Neizdevās importēt", "vi": "Không thể nhập", "he": "לא ניתן היה לייבא", "ms": "Tidak dapat diimport", "id": "Tidak dapat diimpor", "fa": "درون‌ریزی‌نشده", "be": "Не ўдалося імпартаваць", "ne": "आयात गर्न सकिएन", "th": "นำเข้าไม่ได้", "uz": "Import qilib bo'lmadi", "am": "ማስመጣት ያልተቻሉ", "sa": "आयातयितुं न शक्यम्", "ga": "Níorbh fhéidir a iompórtáil", "ka": "ვერ მოხერხდა იმპორტი", "kh": "មិនអាចនាំចូលបាន" },
+  "Nothing to import": { "zh": "没有可导入的内容", "ja": "インポートするものがありません", "ko": "가져올 항목이 없습니다", "fr": "Rien à importer", "it": "Niente da importare", "es": "Nada que importar", "zh-tw": "沒有可匯入的內容", "de": "Nichts zu importieren", "pt": "Nada para importar", "ru": "Нечего импортировать", "uk": "Немає що імпортувати", "pl": "Brak danych do zaimportowania", "nl": "Niets om te importeren", "tr": "İçe aktarılacak bir şey yok", "pt-br": "Nada para importar", "cs": "Není co importovat", "sk": "Nie je čo importovať", "da": "Intet at importere", "ar": "لا شيء للاستيراد", "sr": "Нема шта да се увезе", "bn": "ইমপোর্ট করার কিছু নেই", "ca": "Res a importar", "el": "Δεν υπάρχει τίποτα για εισαγωγή", "ro": "Nimic de importat", "sv": "Inget att importera", "fi": "Ei tuotavaa", "hu": "Nincs mit importálni", "sq": "Asgjë për të importuar", "no": "Ingenting å importere", "lv": "Nav ko importēt", "vi": "Không có gì để nhập", "he": "אין מה לייבא", "ms": "Tiada apa-apa untuk diimport", "id": "Tidak ada yang bisa diimpor", "fa": "چیزی برای درون‌ریزی نیست", "be": "Няма чаго імпартаваць", "ne": "आयात गर्न केही छैन", "th": "ไม่มีสิ่งใดให้นำเข้า", "uz": "Import qilinadigan narsa yo'q", "am": "የሚመጣ ነገር የለም", "sa": "आयातयितुं किमपि नास्ति", "ga": "Níl aon rud le hiompórtáil", "ka": "იმპორტისთვის არაფერია", "kh": "គ្មានអ្វីត្រូវនាំចូលទេ" }
+};
+// TUFTE-L10N:END explorer
+// Locale resolution: exact Obsidian language tag first ("zh-tw"), then the
+// base language ("zh-cn" → "zh"), then the English literal itself. Generated
+// dict keys are lowercased; so is the localStorage tag before lookup.
+function tt(s) {
+  try {
+    var l = String(window.localStorage.getItem("language") || "").toLowerCase();
+    if (!l) return s;
+    var row = Object.prototype.hasOwnProperty.call(TUFTE_L10N, s) ? TUFTE_L10N[s] : null;
+    if (!row) return s;
+    if (row[l] != null) return row[l];
+    var base = l.split("-")[0];
+    if (base !== l && row[base] != null) return row[base];
+  } catch (e) {}
+  return s;
+}
+
+/* ============================================================================
+   Explorer Pins and Icons — the core of File Explorer++ (pinning) and Iconize
+   (icons), set by rules taken from Tufte CSS.
+
+     1. PINS. Right-click a file or folder in the file explorer → "Pin to
+        top". Pinned items sort first WITHIN THEIR OWN FOLDER; among
+        themselves, and among the rest, the explorer's own order is kept (a
+        stable partition of what Obsidian returns). A pinned row is set one
+        step up Tufte CSS's scale (its weight is a token in styles.css), and
+        white space (no rule) follows the last pinned row of a folder that
+        also holds unpinned items.
+     2. ICONS. "Set icon…" opens a picker over Obsidian's own icon set
+        (Lucide), or takes an emoji typed into its search field, in the
+        row's ink or one of seven theme inks or any hex colour.
+     3. Pins and icons follow renames and deletions in the vault.
+     4. A one-off import copies what File Explorer++ and Iconize already hold.
+
+   Data (this module's data.json, or its section of the Suite's):
+
+     { pins:  { "<vault path>": true },
+       icons: { "<vault path>": { icon: "lucide-home" | "emoji:✈",
+                                  color: "" | "<palette name>" | "#rrggbb" } } }
+
+   HOW. The explorer view has no public seam for ordering, so the module wraps
+   ONE internal method (verified against Obsidian 1.15.1):
+
+     FileExplorerView.prototype.getSortedFolderItems(folder)
+
+   which both view.sort() (the root) and every folder item's own sort() call
+   for the rows of one folder. The wrapper partitions the returned rows
+   (pinned first) and decorates each row (classes, icon span) on the way
+   through; if anything throws it returns Obsidian's result untouched. The
+   tree is virtualised and caches each row's height, so every row whose
+   height this module changes is re-measured (infinityScroll.invalidate).
+   Everything is feature-detected; on unload the method is put back (or, if
+   another plugin has wrapped it after us, ours stays as an inert
+   pass-through) and every class and icon span is removed.
+
+   Nothing read from data.json, from the two imported plugins' files or from
+   the vault reaches the DOM as markup: icon ids are checked against
+   getIconIds() before setIcon, colours against the palette or a strict hex
+   pattern, and emoji are set as text.
+   ============================================================================ */
+
+const PIN_CLASS = "tufte-explorer-pinned";
+const LAST_CLASS = "tufte-explorer-pin-last";
+const ICON_CLASS = "tufte-explorer-icon";
+const EMOJI_CLASS = "is-emoji";
+const SIG_ATTR = "data-tufte-explorer-sig";
+const PICKER_CLASS = "tufte-explorer-picker";
+const EXPLORER_SOURCE = "file-explorer-context-menu";
+const EXPLORER_VIEW = "file-explorer";
+const METHOD = "getSortedFolderItems";
+
+// The seven named inks (styles.css maps each to the Tufte theme's token,
+// with a fallback for other themes). "accent" is the Tufte red.
+const PALETTE = ["accent", "orange", "yellow", "green", "aqua", "blue", "purple"];
+function colorLabel(name) {
+  switch (name) {
+    case "accent": return tt("Red");
+    case "orange": return tt("Orange");
+    case "yellow": return tt("Yellow");
+    case "green": return tt("Green");
+    case "aqua": return tt("Aqua");
+    case "blue": return tt("Blue");
+    case "purple": return tt("Purple");
+  }
+  return name;
+}
+
+const HEX_STORED = /^#[0-9a-f]{6}$/;
+const HEX_INPUT = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+const EMOJI_PREFIX = "emoji:";
+const MAX_PATH = 1000;
+const MAX_ENTRIES = 10000;
+const MAX_ICON_ID = 200;
+const MAX_EMOJI = 32;
+const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+const MAX_LISTED_FAILURES = 50;
+const SAVE_DELAY_MS = 500;
+const CHUNK = 200;
+// Keys that must never become map keys, even in a null-prototype map: a
+// later spread or Object.assign by someone else would turn them into
+// prototype writes. (A Set, not an object literal: a "__proto__" key in a
+// literal sets the prototype instead of making a key.)
+const BAD_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+const IMPORT_SOURCES = {
+  fep: "file-explorer-plus",
+  iconize: "obsidian-icon-folder"
+};
+
+function isPlainObject(v) {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return false;
+  const p = Object.getPrototypeOf(v);
+  return p === Object.prototype || p === null;
+}
+
+function isValidPath(p) {
+  return (
+    typeof p === "string" &&
+    p.length > 0 &&
+    p.length <= MAX_PATH &&
+    p !== "/" &&
+    !BAD_KEYS.has(p)
+  );
+}
+
+// A pictographic emoji (or a flag / keycap sequence), and nothing that
+// could read as a word or as markup.
+function isEmoji(s) {
+  if (typeof s !== "string" || !s.length || s.length > MAX_EMOJI) return false;
+  if (/[A-Za-z<>&"'`=\/\\\s]/.test(s)) return false;
+  return /\p{Extended_Pictographic}|\p{Regional_Indicator}|⃣/u.test(s);
+}
+
+// "" | palette name | "#rrggbb" — or null when the value is not a colour.
+function normalizeColor(c) {
+  if (c === "" || c === undefined || c === null) return "";
+  if (typeof c !== "string") return null;
+  if (PALETTE.indexOf(c) !== -1) return c;
+  if (!HEX_INPUT.test(c)) return null;
+  let h = c.slice(1).toLowerCase();
+  if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+  return "#" + h;
+}
+
+// The stored shape of an icon value, or null.
+function normalizeIconValue(v) {
+  if (!isPlainObject(v)) return null;
+  const icon = v.icon;
+  if (typeof icon !== "string" || !icon.length || icon.length > MAX_ICON_ID) return null;
+  if (icon.indexOf(EMOJI_PREFIX) === 0 && !isEmoji(icon.slice(EMOJI_PREFIX.length))) return null;
+  const color = normalizeColor(v.color);
+  return { icon: icon, color: color === null ? "" : color };
+}
+
+// Rebuild the persisted data from scratch; anything off-shape is dropped.
+// Icon ids are NOT checked against getIconIds() here: an id unknown to this
+// Obsidian version may be known to the next (renderIcon refuses it meanwhile).
+function sanitize(raw) {
+  const pins = Object.create(null);
+  const icons = Object.create(null);
+  if (isPlainObject(raw)) {
+    if (isPlainObject(raw.pins)) {
+      let n = 0;
+      for (const k of Object.keys(raw.pins)) {
+        if (n >= MAX_ENTRIES) break;
+        if (isValidPath(k) && raw.pins[k] === true) {
+          pins[k] = true;
+          n++;
+        }
+      }
+    }
+    if (isPlainObject(raw.icons)) {
+      let n = 0;
+      for (const k of Object.keys(raw.icons)) {
+        if (n >= MAX_ENTRIES) break;
+        if (!isValidPath(k)) continue;
+        const v = normalizeIconValue(raw.icons[k]);
+        if (v) {
+          icons[k] = v;
+          n++;
+        }
+      }
+    }
+  }
+  return { pins, icons };
+}
+
+// Iconize's Lucide names: "Li" + PascalCase → Obsidian's "lucide-" + kebab,
+// with a hyphen before a run of digits ("LiTable2" → "lucide-table-2").
+function lucideFromIconize(name) {
+  const m = /^Li([A-Z0-9][A-Za-z0-9]*)$/.exec(name);
+  if (!m) return null;
+  const kebab = m[1]
+    .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
+    .replace(/([A-Za-z])([0-9])/g, "$1-$2")
+    .toLowerCase();
+  return "lucide-" + kebab;
+}
+
+// The first user-perceived character of s.
+function firstGrapheme(s) {
+  if (!s) return "";
+  try {
+    if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
+      const it = new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(s)[Symbol.iterator]();
+      const first = it.next();
+      return first.done ? "" : first.value.segment;
+    }
+  } catch (e) {}
+  return Array.from(s)[0] || "";
+}
+
+function iconLabel(id) {
+  return id.indexOf("lucide-") === 0 ? id.slice(7) : id;
+}
+
+// Wrap owner[name]. `factory(callOriginal)` returns the replacement, where
+// callOriginal(self, args) runs the method being wrapped. Returns an undo
+// function, or null when there is nothing to wrap.
+function wrapMethod(owner, name, factory) {
+  if (!owner || typeof owner[name] !== "function") return null;
+  const original = owner[name];
+  const hadOwn = Object.prototype.hasOwnProperty.call(owner, name);
+  let active = true;
+  const replacement = factory(function (self, args) {
+    return original.apply(self, args);
+  });
+  const wrapped = function () {
+    return active ? replacement.apply(this, arguments) : original.apply(this, arguments);
+  };
+  owner[name] = wrapped;
+  return function undo() {
+    active = false;
+    // Only unhook if we are still the outermost wrap; otherwise stay as a
+    // pass-through so a later wrapper's chain is not broken.
+    if (owner[name] === wrapped) {
+      if (hadOwn) owner[name] = original;
+      else delete owner[name];
+    }
+  };
+}
+
+function isRealExplorer(view) {
+  return !!(
+    view &&
+    typeof view[METHOD] === "function" &&
+    view.fileItems &&
+    typeof view.fileItems === "object"
+  );
+}
+
+function childOfClass(el, cls) {
+  if (!el || !el.children) return null;
+  for (const c of Array.from(el.children)) {
+    if (c.classList && c.classList.contains(cls)) return c;
+  }
+  return null;
+}
+
+module.exports = class TufteExplorerPlugin extends Plugin {
+  async onload() {
+    this.unloaded = false;
+    const data = sanitize(await this.loadData());
+    // Unloaded while data.json was being read: register nothing, or the
+    // commands, events and explorer wrapper would outlive the module.
+    if (this.unloaded) return;
+    this.pins = data.pins;
+    this.icons = data.icons;
+    this.undo = null;
+    this.sortedViews = new WeakSet();
+    this.saveTimer = null;
+    this.lastImport = null;
+    this.picker = null;
+    this.iconCache = null;
+    this.warned = false;
+
+    this.addCommand({
+      id: "toggle-pin",
+      name: tt("Pin or unpin the current file"),
+      checkCallback: (checking) => {
+        const file = this.app.workspace.getActiveFile();
+        if (!this.isEligible(file)) return false;
+        if (!checking) this.setPinned([file.path], !this.pins[file.path]);
+        return true;
+      }
+    });
+    this.addCommand({
+      id: "set-icon",
+      name: tt("Set icon for the current file"),
+      checkCallback: (checking) => {
+        const file = this.app.workspace.getActiveFile();
+        if (!this.isEligible(file)) return false;
+        if (!checking) this.openPicker(file);
+        return true;
+      }
+    });
+
+    this.addSettingTab(new ExplorerSettingTab(this.app, this));
+
+    const ws = this.app.workspace;
+    const vault = this.app.vault;
+    this.registerEvent(ws.on("file-menu", (menu, file, source) => this.onFileMenu(menu, file, source)));
+    this.registerEvent(ws.on("files-menu", (menu, files, source) => this.onFilesMenu(menu, files, source)));
+    if (vault && typeof vault.on === "function") {
+      this.registerEvent(vault.on("rename", (file, oldPath) => this.onRename(file, oldPath)));
+      this.registerEvent(vault.on("delete", (file) => this.onDelete(file)));
+    }
+    // An explorer leaf can be deferred (a placeholder view) until its tab is
+    // first shown; the real view is patched when it appears.
+    this.registerEvent(ws.on("layout-change", () => this.patch()));
+    this.registerEvent(ws.on("css-change", () => this.remeasure()));
+    ws.onLayoutReady(() => this.patch());
+
+    // Obsidian inserts a plugin's stylesheet after onload has finished and
+    // announces nothing, so the rows decorated at load are first measured
+    // without it; re-measure them whenever a stylesheet arrives or leaves.
+    if (typeof MutationObserver === "function" && typeof document !== "undefined" && document.head) {
+      const observer = new MutationObserver((records) => {
+        if (this.unloaded) return;
+        const isSheet = (n) => n && (n.nodeName === "STYLE" || n.nodeName === "LINK");
+        for (const r of records) {
+          if (Array.from(r.addedNodes).some(isSheet) || Array.from(r.removedNodes).some(isSheet)) {
+            this.remeasure();
+            return;
+          }
+        }
+      });
+      observer.observe(document.head, { childList: true });
+      this.register(() => observer.disconnect());
+    }
+  }
+
+  onunload() {
+    this.unloaded = true;
+    if (this.saveTimer) {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = null;
+      this.saveNow();
+    }
+    if (this.picker) {
+      try {
+        this.picker.close();
+      } catch (e) {}
+      this.picker = null;
+    }
+    if (this.undo) {
+      this.undo();
+      this.undo = null;
+    }
+    for (const view of this.views()) {
+      let any = false;
+      for (const path of Object.keys(view.fileItems)) {
+        const item = view.fileItems[path];
+        if (this.strip(item)) {
+          any = true;
+          this.invalidate(view, item);
+        }
+      }
+      if (any) this.resort(view);
+    }
+  }
+
+  // ---- the explorer views ---------------------------------------------
+
+  views() {
+    const ws = this.app.workspace;
+    if (!ws || typeof ws.getLeavesOfType !== "function") return [];
+    let leaves = [];
+    try {
+      leaves = ws.getLeavesOfType(EXPLORER_VIEW) || [];
+    } catch (e) {
+      return [];
+    }
+    const out = [];
+    for (const leaf of leaves) {
+      const view = leaf && leaf.view;
+      if (isRealExplorer(view)) out.push(view);
+    }
+    return out;
+  }
+
+  patch() {
+    // Obsidian still runs an onLayoutReady callback queued before an unload;
+    // a wrapper installed then would never be taken off again.
+    if (this.unloaded) return;
+    const views = this.views();
+    if (!views.length) return;
+    if (!this.undo) {
+      const plugin = this;
+      this.undo = wrapMethod(Object.getPrototypeOf(views[0]), METHOD, (callOriginal) =>
+        function () {
+          const result = callOriginal(this, arguments);
+          try {
+            return plugin.arrange(this, result);
+          } catch (e) {
+            plugin.warnOnce(e);
+            return result;
+          }
+        }
+      );
+      if (!this.undo) return;
+    }
+    // Draw each real view once through the wrapper (its rows were sorted
+    // before we arrived).
+    for (const view of views) {
+      if (this.sortedViews.has(view)) continue;
+      this.sortedViews.add(view);
+      this.resort(view);
+    }
+  }
+
+  resort(view) {
+    try {
+      if (typeof view.requestSort === "function") view.requestSort();
+      else if (typeof view.sort === "function") view.sort();
+    } catch (e) {
+      this.warnOnce(e);
+    }
+  }
+
+  refresh() {
+    for (const view of this.views()) this.resort(view);
+  }
+
+  // Re-measure every decorated row (pinned or iconed) after the CSS changed.
+  remeasure() {
+    if (this.unloaded) return;
+    try {
+      const paths = new Set(Object.keys(this.pins).concat(Object.keys(this.icons)));
+      for (const view of this.views()) {
+        for (const path of paths) {
+          if (!Object.prototype.hasOwnProperty.call(view.fileItems, path)) continue;
+          const item = view.fileItems[path];
+          if (item) this.invalidate(view, item);
+        }
+      }
+    } catch (e) {
+      this.warnOnce(e);
+    }
+  }
+
+  warnOnce(e) {
+    if (this.warned) return;
+    this.warned = true;
+    console.warn("Explorer Pins and Icons: the file explorer did not behave as expected", e);
+  }
+
+  // The wrapper's body: a stable partition (pinned first) of one folder's
+  // rows, plus each row's decoration.
+  arrange(view, items) {
+    if (!Array.isArray(items)) return items;
+    const pinned = [];
+    const rest = [];
+    const flags = [];
+    for (const item of items) {
+      const path = item && item.file ? item.file.path : null;
+      const on = typeof path === "string" && this.pins[path] === true;
+      flags.push(on);
+      (on ? pinned : rest).push(item);
+    }
+    const last = pinned.length && rest.length ? pinned[pinned.length - 1] : null;
+    for (let i = 0; i < items.length; i++) {
+      try {
+        this.decorate(view, items[i], flags[i], items[i] === last);
+      } catch (e) {
+        this.warnOnce(e);
+      }
+    }
+    return pinned.length ? pinned.concat(rest) : items;
+  }
+
+  decorate(view, item, pinned, last) {
+    if (!item || !item.el || !item.el.classList) return;
+    const cl = item.el.classList;
+    let changed = false;
+    if (cl.contains(PIN_CLASS) !== pinned) {
+      cl.toggle(PIN_CLASS, pinned);
+      changed = true;
+    }
+    if (cl.contains(LAST_CLASS) !== last) {
+      cl.toggle(LAST_CLASS, last);
+      changed = true;
+    }
+    if (this.renderIcon(item)) changed = true;
+    if (changed) this.invalidate(view, item);
+  }
+
+  // Re-measure one row of the virtualised tree.
+  invalidate(view, item) {
+    try {
+      const inf = view && view.tree && view.tree.infinityScroll;
+      if (!inf) return;
+      if (typeof inf.invalidate === "function" && item && item.info) inf.invalidate(item);
+      else if (typeof inf.invalidateAll === "function") inf.invalidateAll();
+    } catch (e) {
+      this.warnOnce(e);
+    }
+  }
+
+  // Remove every trace of the module from one row; true when anything was there.
+  strip(item) {
+    if (!item) return false;
+    let changed = false;
+    const cl = item.el && item.el.classList;
+    if (cl) {
+      if (cl.contains(PIN_CLASS) || cl.contains(LAST_CLASS)) changed = true;
+      cl.remove(PIN_CLASS, LAST_CLASS);
+    }
+    let span;
+    while ((span = childOfClass(item.selfEl, ICON_CLASS))) {
+      span.remove();
+      changed = true;
+    }
+    return changed;
+  }
+
+  // ---- icons ----------------------------------------------------------
+
+  iconIds() {
+    if (typeof obsidian.getIconIds !== "function") return [];
+    try {
+      const ids = obsidian.getIconIds();
+      return Array.isArray(ids) ? ids.filter((x) => typeof x === "string") : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  isKnownIcon(id) {
+    if (typeof id !== "string" || !id) return false;
+    const ids = this.iconIds();
+    if (!this.iconCache || this.iconCache.length !== ids.length) {
+      this.iconCache = { length: ids.length, set: new Set(ids) };
+    }
+    return this.iconCache.set.has(id);
+  }
+
+  // Draw (or remove) the icon span of one row. Returns true when the row's
+  // height may have changed (a span added, removed, or switched kind).
+  renderIcon(item) {
+    const selfEl = item.selfEl;
+    if (!selfEl || typeof selfEl.insertBefore !== "function") return false;
+    const innerEl = item.innerEl && item.innerEl.parentNode === selfEl ? item.innerEl : null;
+    const path = item.file ? item.file.path : null;
+    const spec = typeof path === "string" && this.icons[path] ? this.icons[path] : null;
+    const existing = childOfClass(selfEl, ICON_CLASS);
+
+    if (!spec) {
+      if (!existing) return false;
+      existing.remove();
+      return true;
+    }
+    const sig = spec.icon + "|" + spec.color;
+    const anchor = innerEl || selfEl.firstChild;
+    if (existing && existing.getAttribute(SIG_ATTR) === sig && (!innerEl || existing.nextSibling === innerEl)) {
+      return false;
+    }
+
+    const emoji = spec.icon.indexOf(EMOJI_PREFIX) === 0 ? spec.icon.slice(EMOJI_PREFIX.length) : null;
+    const valid = emoji !== null
+      ? isEmoji(emoji)
+      : typeof obsidian.setIcon === "function" && this.isKnownIcon(spec.icon);
+    if (!valid) {
+      if (!existing) return false;
+      existing.remove();
+      return true;
+    }
+
+    const doc = selfEl.ownerDocument || document;
+    const span = existing || doc.createElement("span");
+    const wasEmoji = existing ? existing.classList.contains(EMOJI_CLASS) : null;
+    span.className = ICON_CLASS;
+    span.textContent = "";
+    span.removeAttribute("data-color");
+    span.style.color = "";
+    if (emoji !== null) {
+      span.classList.add(EMOJI_CLASS);
+      span.textContent = emoji;
+    } else {
+      obsidian.setIcon(span, spec.icon);
+    }
+    applyColor(span, spec.color);
+    span.setAttribute(SIG_ATTR, sig);
+    if (innerEl) {
+      if (span.nextSibling !== innerEl || span.parentNode !== selfEl) selfEl.insertBefore(span, innerEl);
+    } else if (span.parentNode !== selfEl) {
+      selfEl.insertBefore(span, anchor);
+    }
+    return !existing || wasEmoji !== (emoji !== null);
+  }
+
+  // ---- data -----------------------------------------------------------
+
+  isEligible(file) {
+    if (!file || typeof file !== "object") return false;
+    const path = file.path;
+    if (!isValidPath(path)) return false;
+    try {
+      if (typeof file.isRoot === "function" && file.isRoot()) return false;
+    } catch (e) {}
+    return true;
+  }
+
+  serialize() {
+    const pins = {};
+    const icons = {};
+    for (const k of Object.keys(this.pins)) pins[k] = true;
+    for (const k of Object.keys(this.icons)) {
+      icons[k] = { icon: this.icons[k].icon, color: this.icons[k].color };
+    }
+    return { pins, icons };
+  }
+
+  scheduleSave() {
+    // Backstop: a dead instance never arms a save (onunload flushes a
+    // pending one itself, through saveNow, before this matters).
+    if (this.unloaded) return;
+    if (this.saveTimer) clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => {
+      this.saveTimer = null;
+      this.saveNow();
+    }, SAVE_DELAY_MS);
+  }
+
+  saveNow() {
+    try {
+      const p = this.saveData(this.serialize());
+      if (p && typeof p.catch === "function") {
+        p.catch((e) => console.error("Explorer Pins and Icons: could not save", e));
+      }
+    } catch (e) {
+      console.error("Explorer Pins and Icons: could not save", e);
+    }
+  }
+
+  changed() {
+    this.scheduleSave();
+    this.refresh();
+  }
+
+  setPinned(paths, on) {
+    let any = false;
+    for (const p of paths) {
+      if (!isValidPath(p)) continue;
+      if (on && this.pins[p] !== true) {
+        this.pins[p] = true;
+        any = true;
+      } else if (!on && this.pins[p] === true) {
+        delete this.pins[p];
+        any = true;
+      }
+    }
+    if (any) this.changed();
+    return any;
+  }
+
+  setIconFor(path, icon, color) {
+    if (!isValidPath(path)) return false;
+    const v = normalizeIconValue({ icon: icon, color: color });
+    if (!v) return false;
+    // A new choice must be drawable now (sanitize() on load stays lenient).
+    if (v.icon.indexOf(EMOJI_PREFIX) !== 0 && !this.isKnownIcon(v.icon)) return false;
+    this.icons[path] = v;
+    this.changed();
+    return true;
+  }
+
+  removeIcon(path) {
+    if (typeof path !== "string" || !this.icons[path]) return false;
+    delete this.icons[path];
+    this.changed();
+    return true;
+  }
+
+  // Move the keys at oldPath, and every key under oldPath + "/", to newPath.
+  // Prefix-based, so it stays correct whether or not Obsidian also fires a
+  // rename for each child of a renamed folder (by then there is nothing left
+  // at the child's old path).
+  //
+  // Obsidian (1.15.1, both adapters) fires the renamed folder's event first,
+  // after re-keying it in the vault, then one event per descendant in its
+  // file table's order (a subfolder not necessarily before its files), and it
+  // refuses a rename onto an existing path. So at a ROOT event (every
+  // ancestor folder of oldPath still in the vault) anything already keyed at
+  // newPath is stale and is cleared. At a DESCENDANT ECHO (some ancestor of
+  // oldPath is gone: renamed in this same operation, its event already ran)
+  // an ancestor's prefix move may have put the keys there, so nothing beyond
+  // the moves' own destinations is cleared. Accepted residue: an UNKEYED
+  // descendant whose destination holds a stale key keeps that key (its own
+  // event is an echo). Never clears whole prefixes; no state, no timers.
+  onRename(file, oldPath) {
+    if (!file || typeof file.path !== "string" || typeof oldPath !== "string") return;
+    const newPath = file.path;
+    if (newPath === oldPath || !oldPath) return;
+    // Each destination must carry exactly what its source carried, in both
+    // maps: compute both maps' moves, clear every destination key in BOTH
+    // maps (stale keys left by changes made while the module was off), then
+    // apply.
+    const pinMoves = movesFor(this.pins, oldPath, newPath);
+    const iconMoves = movesFor(this.icons, oldPath, newPath);
+    const clearDest =
+      this.isRootRename(oldPath) && (this.pins[newPath] !== undefined || this.icons[newPath] !== undefined);
+    if (!pinMoves.length && !iconMoves.length && !clearDest) return;
+    const pinVals = pinMoves.map((m) => this.pins[m[0]]);
+    const iconVals = iconMoves.map((m) => this.icons[m[0]]);
+    for (const m of pinMoves.concat(iconMoves)) {
+      delete this.pins[m[0]];
+      delete this.icons[m[0]];
+    }
+    for (const m of pinMoves.concat(iconMoves)) {
+      delete this.pins[m[1]];
+      delete this.icons[m[1]];
+    }
+    if (clearDest) {
+      delete this.pins[newPath];
+      delete this.icons[newPath];
+    }
+    pinMoves.forEach((m, i) => {
+      if (isValidPath(m[1])) this.pins[m[1]] = pinVals[i];
+    });
+    iconMoves.forEach((m, i) => {
+      if (isValidPath(m[1])) this.icons[m[1]] = iconVals[i];
+    });
+    this.changed();
+  }
+
+  // True when every ancestor folder of oldPath still exists (a root event,
+  // not the echo of an ancestor's rename). A top-level path has none. With
+  // no usable vault lookup (missing, or throwing — inVault answers false)
+  // the event counts as an echo: the conservative side, no extra clearing.
+  isRootRename(oldPath) {
+    const vault = this.app.vault;
+    if (!vault || typeof vault.getAbstractFileByPath !== "function") return false;
+    let cut = oldPath.lastIndexOf("/");
+    while (cut > 0) {
+      const ancestor = oldPath.slice(0, cut);
+      if (!this.inVault(ancestor)) return false;
+      cut = ancestor.lastIndexOf("/");
+    }
+    return true;
+  }
+
+  onDelete(file) {
+    if (!file || typeof file.path !== "string" || !file.path) return;
+    const a = dropPrefix(this.pins, file.path);
+    const b = dropPrefix(this.icons, file.path);
+    // Re-sort too: the folder's gap may now belong to another row, or to none.
+    if (a || b) this.changed();
+  }
+
+  // ---- menus ----------------------------------------------------------
+
+  onFileMenu(menu, file, source) {
+    if (source !== EXPLORER_SOURCE || !menu || typeof menu.addItem !== "function") return;
+    if (!this.isEligible(file)) return;
+    const pinned = this.pins[file.path] === true;
+    menu.addItem((item) =>
+      item
+        .setTitle(pinned ? tt("Unpin") : tt("Pin to top"))
+        .setIcon(pinned ? "lucide-pin-off" : "lucide-pin")
+        .onClick(() => this.setPinned([file.path], !pinned))
+    );
+    menu.addItem((item) =>
+      item
+        .setTitle(tt("Set icon…"))
+        .setIcon("lucide-image-plus")
+        .onClick(() => this.openPicker(file))
+    );
+    if (this.icons[file.path]) {
+      menu.addItem((item) =>
+        item
+          .setTitle(tt("Remove icon"))
+          .setIcon("lucide-image-off")
+          .onClick(() => this.removeIcon(file.path))
+      );
+    }
+  }
+
+  onFilesMenu(menu, files, source) {
+    if (source !== EXPLORER_SOURCE || !menu || typeof menu.addItem !== "function") return;
+    if (!Array.isArray(files)) return;
+    const chosen = files.filter((f) => this.isEligible(f));
+    if (!chosen.length) return;
+    const allPinned = chosen.every((f) => this.pins[f.path] === true);
+    menu.addItem((item) =>
+      item
+        .setTitle(allPinned ? tt("Unpin") : tt("Pin to top"))
+        .setIcon(allPinned ? "lucide-pin-off" : "lucide-pin")
+        .onClick(() => this.setPinned(chosen.map((f) => f.path), !allPinned))
+    );
+  }
+
+  openPicker(file) {
+    if (!this.isEligible(file)) return null;
+    if (this.picker) {
+      try {
+        this.picker.close();
+      } catch (e) {}
+    }
+    const modal = new IconPickerModal(this.app, this, file);
+    this.picker = modal;
+    modal.open();
+    return modal;
+  }
+
+  // ---- import ---------------------------------------------------------
+
+  async readForeign(id) {
+    const adapter = this.app.vault && this.app.vault.adapter;
+    if (!adapter || typeof adapter.exists !== "function" || typeof adapter.read !== "function") return null;
+    const p = (this.app.vault.configDir || ".obsidian") + "/plugins/" + id + "/data.json";
+    try {
+      if (!(await adapter.exists(p))) return null;
+      if (typeof adapter.stat === "function") {
+        const st = await adapter.stat(p);
+        if (st && typeof st.size === "number" && st.size > MAX_IMPORT_BYTES) return null;
+      }
+      const text = await adapter.read(p);
+      if (typeof text !== "string" || text.length > MAX_IMPORT_BYTES) return null;
+      return JSON.parse(text);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // A path inside the vault, and nothing else. On desktop
+  // getAbstractFileByPath also resolves a "file:" URL to a file anywhere on
+  // disk (it lstats the target; on Windows "file://host/share/…" goes out over
+  // SMB), so such strings from the imported files are refused before the
+  // lookup, and a hit must be the vault's own entry for exactly this path.
+  inVault(path) {
+    if (!isValidPath(path) || /^file:/i.test(path)) return false;
+    try {
+      const f = this.app.vault.getAbstractFileByPath(path);
+      return !!f && f.path === path;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async runImport() {
+    let found = 0;
+    let pinsN = 0;
+    let iconsN = 0;
+    const failed = [];
+
+    // Read both files before touching anything, and stop if the module was
+    // unloaded meanwhile (a Suite toggle reloads every module): a dead
+    // instance must neither change its maps nor schedule a save.
+    const aborted = () => ({ found: 0, pins: 0, icons: 0, failed: [], lines: [], aborted: true });
+    const fep = await this.readForeign(IMPORT_SOURCES.fep);
+    if (this.unloaded) return aborted();
+    const ico = await this.readForeign(IMPORT_SOURCES.iconize);
+    if (this.unloaded) return aborted();
+    const filters = isPlainObject(fep) && isPlainObject(fep.pinFilters) ? fep.pinFilters.paths : null;
+    if (Array.isArray(filters)) {
+      for (const f of filters.slice(0, MAX_ENTRIES)) {
+        if (!isPlainObject(f) || f.active === false || f.patternType !== "STRICT") continue;
+        const p = f.pattern;
+        if (typeof p !== "string" || !p.length) continue;
+        found++;
+        if (!this.inVault(p) || this.pins[p] === true) continue;
+        this.pins[p] = true;
+        pinsN++;
+      }
+    }
+
+    if (isPlainObject(ico)) {
+      const keys = Object.keys(ico).filter((k) => k !== "settings").slice(0, MAX_ENTRIES);
+      for (const path of keys) {
+        const v = ico[path];
+        let name = null;
+        let color = "";
+        if (typeof v === "string") name = v;
+        else if (isPlainObject(v) && typeof v.iconName === "string") {
+          name = v.iconName;
+          const c = typeof v.iconColor === "string" && HEX_INPUT.test(v.iconColor) ? normalizeColor(v.iconColor) : "";
+          color = c || "";
+        }
+        if (name === null || !name.length || name.length > MAX_ICON_ID) continue;
+        found++;
+        if (!this.inVault(path) || this.icons[path]) continue;
+        let icon = null;
+        if (isEmoji(name)) icon = EMOJI_PREFIX + name;
+        else {
+          const id = lucideFromIconize(name);
+          if (id && this.isKnownIcon(id)) icon = id;
+          // Iconize's "native" mode also uses Li for Obsidian's own
+          // unprefixed icons (sheets-in-box, vault, dice, …).
+          else if (id && this.isKnownIcon(id.slice(7))) icon = id.slice(7);
+        }
+        if (!icon) {
+          failed.push(path);
+          continue;
+        }
+        this.icons[path] = { icon: icon, color: color };
+        iconsN++;
+      }
+    }
+
+    const lines = [];
+    if (!found) lines.push(tt("Nothing to import"));
+    else {
+      lines.push(tt("Pins imported") + ": " + pinsN);
+      lines.push(tt("Icons imported") + ": " + iconsN);
+      if (failed.length) {
+        const shown = failed.slice(0, MAX_LISTED_FAILURES).join(", ");
+        lines.push(tt("Could not be imported") + ": " + shown + (failed.length > MAX_LISTED_FAILURES ? ", …" : ""));
+      }
+    }
+    this.lastImport = lines;
+    if (pinsN || iconsN) this.changed();
+    try {
+      new Notice(lines.join("\n"));
+    } catch (e) {}
+    return { found, pins: pinsN, icons: iconsN, failed, lines };
+  }
+};
+
+function applyColor(el, color) {
+  if (PALETTE.indexOf(color) !== -1) el.setAttribute("data-color", color);
+  else if (typeof color === "string" && HEX_STORED.test(color)) el.style.color = color;
+}
+
+// [from, to] for the key at oldPath and every key under oldPath + "/".
+function movesFor(map, oldPath, newPath) {
+  const prefix = oldPath + "/";
+  const moves = [];
+  for (const k of Object.keys(map)) {
+    if (k === oldPath) moves.push([k, newPath]);
+    else if (k.indexOf(prefix) === 0) moves.push([k, newPath + "/" + k.slice(prefix.length)]);
+  }
+  return moves;
+}
+
+function dropPrefix(map, path) {
+  const prefix = path + "/";
+  let any = false;
+  for (const k of Object.keys(map)) {
+    if (k === path || k.indexOf(prefix) === 0) {
+      delete map[k];
+      any = true;
+    }
+  }
+  return any;
+}
+
+class IconPickerModal extends Modal {
+  constructor(app, plugin, file) {
+    super(app);
+    this.plugin = plugin;
+    this.file = file;
+    this.path = file.path;
+    const current = plugin.icons[this.path];
+    this.color = current ? current.color : "";
+    this.results = [];
+    this.emoji = null;
+    this.shown = 0;
+  }
+
+  onOpen() {
+    const plugin = this.plugin;
+    const { contentEl } = this;
+    contentEl.empty();
+    if (this.modalEl && this.modalEl.classList) this.modalEl.classList.add(PICKER_CLASS);
+    const title = String(this.file.name || this.path);
+    if (typeof this.setTitle === "function") this.setTitle(title);
+    else if (this.titleEl) this.titleEl.textContent = title;
+
+    this.inputEl = contentEl.createEl("input", {
+      cls: "tufte-explorer-search",
+      type: "text",
+      attr: { placeholder: tt("Search icons, or type an emoji"), spellcheck: "false" }
+    });
+    this.inputEl.addEventListener("input", () => this.renderResults());
+    this.inputEl.addEventListener("keydown", (evt) => {
+      if (evt.key === "Enter" && !evt.isComposing) {
+        evt.preventDefault();
+        this.pickFirst();
+      }
+    });
+
+    const row = contentEl.createDiv({ cls: "tufte-explorer-colors" });
+    row.createSpan({ cls: "tufte-explorer-colors-label", text: tt("Icon color") });
+    this.swatches = [];
+    const addSwatch = (color, label) => {
+      const b = row.createEl("button", {
+        cls: "tufte-explorer-swatch",
+        attr: { type: "button", "aria-label": label }
+      });
+      if (color === "") b.classList.add("is-default");
+      else b.setAttribute("data-color", color);
+      b.addEventListener("click", () => this.chooseColor(color));
+      this.swatches.push({ color, el: b });
+      return b;
+    };
+    addSwatch("", tt("Default"));
+    for (const name of PALETTE) addSwatch(name, colorLabel(name));
+    this.customEl = row.createEl("input", {
+      cls: "tufte-explorer-swatch tufte-explorer-custom",
+      type: "color",
+      attr: { "aria-label": tt("Custom color") }
+    });
+    if (HEX_STORED.test(this.color)) this.customEl.value = this.color;
+    const onCustom = () => {
+      const c = normalizeColor(this.customEl.value);
+      if (c && HEX_STORED.test(c)) this.chooseColor(c);
+    };
+    this.customEl.addEventListener("input", onCustom);
+    this.customEl.addEventListener("change", onCustom);
+
+    this.gridEl = contentEl.createDiv({ cls: "tufte-explorer-grid" });
+    this.gridEl.addEventListener("scroll", () => {
+      const g = this.gridEl;
+      if (g.scrollTop + g.clientHeight >= g.scrollHeight - 120) this.renderMore();
+    });
+
+    if (plugin.icons[this.path]) {
+      const foot = contentEl.createDiv({ cls: "tufte-explorer-picker-footer" });
+      this.removeEl = foot.createEl("button", { text: tt("Remove icon"), attr: { type: "button" } });
+      this.removeEl.addEventListener("click", () => {
+        plugin.removeIcon(this.path);
+        this.close();
+      });
+    }
+
+    this.paintColor();
+    this.renderResults();
+    try {
+      this.inputEl.focus();
+    } catch (e) {}
+  }
+
+  onClose() {
+    if (this.contentEl) this.contentEl.empty();
+    if (this.plugin.picker === this) this.plugin.picker = null;
+  }
+
+  query() {
+    return this.inputEl ? String(this.inputEl.value || "") : "";
+  }
+
+  computeResults() {
+    const q = this.query().trim();
+    const g = firstGrapheme(q);
+    this.emoji = isEmoji(g) ? g : null;
+    const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const ids = this.plugin.iconIds();
+    this.results = terms.length
+      ? ids.filter((id) => {
+          const s = iconLabel(id).toLowerCase();
+          return terms.every((t) => s.indexOf(t) !== -1);
+        })
+      : ids;
+  }
+
+  renderResults() {
+    this.computeResults();
+    this.gridEl.empty();
+    this.shown = 0;
+    if (this.emoji) {
+      const b = this.gridEl.createEl("button", {
+        cls: "tufte-explorer-tile is-emoji",
+        attr: { type: "button", "aria-label": this.emoji }
+      });
+      b.textContent = this.emoji;
+      const e = this.emoji;
+      b.addEventListener("click", () => this.chooseIcon(EMOJI_PREFIX + e));
+    }
+    this.renderMore();
+  }
+
+  // Append the next chunk of tiles, so that opening is instant even with
+  // Obsidian's ~1,500 icons.
+  renderMore() {
+    if (typeof obsidian.setIcon !== "function") return;
+    const end = Math.min(this.results.length, this.shown + CHUNK);
+    for (let i = this.shown; i < end; i++) {
+      const id = this.results[i];
+      const label = iconLabel(id);
+      const b = this.gridEl.createEl("button", {
+        cls: "tufte-explorer-tile",
+        attr: { type: "button", "aria-label": label, "data-icon": id }
+      });
+      obsidian.setIcon(b, id);
+      b.addEventListener("click", () => this.chooseIcon(id));
+    }
+    this.shown = end;
+  }
+
+  pickFirst() {
+    if (this.emoji) return this.chooseIcon(EMOJI_PREFIX + this.emoji);
+    if (this.results.length) return this.chooseIcon(this.results[0]);
+  }
+
+  chooseIcon(icon) {
+    const ok = this.plugin.setIconFor(this.path, icon, this.color);
+    if (ok) this.close();
+    return ok;
+  }
+
+  chooseColor(color) {
+    const c = normalizeColor(color);
+    if (c === null) return;
+    this.color = c;
+    this.paintColor();
+    const current = this.plugin.icons[this.path];
+    if (current && current.color !== c) this.plugin.setIconFor(this.path, current.icon, c);
+  }
+
+  // The grid previews the chosen colour; the chosen swatch carries a ring.
+  paintColor() {
+    if (this.gridEl) {
+      this.gridEl.removeAttribute("data-color");
+      this.gridEl.style.color = "";
+      applyColor(this.gridEl, this.color);
+    }
+    for (const s of this.swatches || []) s.el.classList.toggle("is-selected", s.color === this.color);
+    if (this.customEl) this.customEl.classList.toggle("is-selected", HEX_STORED.test(this.color));
+  }
+}
+
+class ExplorerSettingTab extends PluginSettingTab {
+  constructor(app, plugin) {
+    super(app, plugin);
+    this.plugin = plugin;
+  }
+
+  display() {
+    const containerEl = this.containerEl;
+    const plugin = this.plugin;
+    containerEl.empty();
+
+    containerEl.createEl("p", {
+      cls: "setting-item-description",
+      text: tt(
+        "Pin files and folders to the top of their folder in the file explorer, and give any " +
+          "item an icon and a color. Right-click an item in the file explorer to begin. Pinned " +
+          "items are set one size larger, and a gap follows them."
+      )
+    });
+
+    let resultEl = null;
+    new Setting(containerEl)
+      .setName(tt("Import from File Explorer++ and Iconize"))
+      .setDesc(
+        tt(
+          "Copies the pins and icons already set up in those two plugins, if they are installed " +
+            "in this vault. Their own settings are left as they are; turn the two plugins off " +
+            "afterwards so that nothing is drawn twice."
+        )
+      )
+      .addButton((button) =>
+        button.setButtonText(tt("Import")).onClick(async () => {
+          await plugin.runImport();
+          this.renderImport(resultEl);
+        })
+      );
+    resultEl = containerEl.createDiv({ cls: "tufte-explorer-import-result setting-item-description" });
+    this.renderImport(resultEl);
+  }
+
+  renderImport(el) {
+    if (!el) return;
+    el.empty();
+    for (const line of this.plugin.lastImport || []) el.createDiv({ text: line });
+  }
+}
+/*<<<TUFTE-SUITE:END tufte-explorer/main.js>>>*/
+});
+
 /* ────────────────────────── Tufte Suite runtime ────────────────────────── */
 
 const MODULES_KEY = "__modules";
@@ -5652,6 +8138,7 @@ var TUFTE_L10N = {
   "Column, full-width and margin figures, captions, quilts, lightbox and references.": { "zh": "正文栏图、通栏图与边栏图，图注、图像拼图、灯箱与引用。", "ja": "本文カラム図・全幅図・余白図、キャプション、画像キルト、ライトボックス、参照。", "ko": "본문 열 그림, 전체 폭 그림, 여백 그림, 캡션, 퀼트, 라이트박스와 참조.", "fr": "Figures en colonne, pleine largeur et en marge, légendes, mosaïques, visionneuse et références.", "it": "Figure in colonna, a larghezza piena e a margine, didascalie, mosaici, lightbox e riferimenti.", "es": "Figuras en columna, a ancho completo y al margen, leyendas, mosaicos, vista ampliada y referencias.", "zh-tw": "正文欄圖、通欄圖與邊欄圖，圖注、影像拼圖、燈箱與引用。", "de": "Abbildungen in der Spalte, über die volle Breite und am Rand, dazu Bildunterschriften, Mosaike, Lightbox und Verweise.", "pt": "Figuras de coluna, largura total e margem, legendas, mosaicos, caixa de luz e referências.", "ru": "Рисунки в колонке, на всю ширину и на полях, подписи, коллажи, лайтбокс и ссылки.", "uk": "Рисунки в колонці, на всю ширину та на полях, підписи, мозаїки, перегляд у повноекранному режимі та посилання.", "pl": "Ryciny w kolumnie, na pełną szerokość i na marginesie, podpisy, mozaiki, lightbox oraz odwołania.", "nl": "Kolom-, volledige-breedte- en margefiguren, bijschriften, quilts, lightbox en verwijzingen.", "tr": "Sütun, tam genişlik ve marj şekilleri, resim yazıları, kolajlar, ışık kutusu ve referanslar.", "pt-br": "Figuras de coluna, largura total e margem, legendas, mosaicos, lightbox e referências.", "cs": "Obrázky ve sloupci, přes celou šířku a na okraji, popisky, mozaiky, lightbox a odkazy.", "sk": "Obrázky v stĺpci, na celú šírku a na okraji, popisy, mozaiky, lightbox a odkazy.", "da": "Spaltefigurer, fuldbredde- og margenfigurer, billedtekster, quilte, lysboks og henvisninger.", "ar": "أشكال العمود، والأشكال بعرض كامل، والأشكال الهامشية، والتعليقات التوضيحية، واللُحمات، وصندوق العرض الضوئي، والمراجع.", "sr": "Слике у колони, пуне ширине и на маргини, легенде, мозаици, приказ преко целог екрана и упућивања.", "bn": "কলাম, পূর্ণ-প্রস্থ ও মার্জিন চিত্র, ক্যাপশন, কুইল্ট, লাইটবক্স এবং উল্লেখ।", "ca": "Figures a columna, a amplada completa i al marge, peus de figura, mosaics, visor emergent i referències.", "el": "Εικόνες στήλης, πλήρους πλάτους και περιθωρίου, λεζάντες, κολάζ, φωτοθάλαμος και παραπομπές.", "ro": "Figuri în coloană, lățime completă și margine, legende, mozaicuri, lightbox și referințe.", "sv": "Spalt-, fullbredds- och marginalfigurer, bildtexter, mosaiker, lightbox och hänvisningar.", "fi": "Palsta-, koko leveyden ja marginaalikuvat, kuvatekstit, tilkkuistot, lightbox ja viitteet.", "hu": "Hasáb-, teljes szélességű és lapszéli ábrák, képaláírások, mozaikok, lightbox és hivatkozások.", "sq": "Figura në kolonë, me gjerësi të plotë dhe në margjinë, legjenda, jorganë, lightbox dhe referenca.", "no": "Spalte-, fullbredde- og margfigurer, bildetekster, mosaikker, lysboks og henvisninger.", "lv": "Slejas, pilnas platuma un malas attēli, paraksti, kolāžas, gaismas kaste un atsauces.", "vi": "Hình trong cột, toàn chiều rộng và hình lề, chú thích, ảnh ghép, hộp đèn và tham chiếu.", "he": "איורי עמודה, רוחב מלא ושוליים, כיתובים, פסיפסים, תצוגת זכוכית מגדלת והפניות.", "ms": "Rajah lajur, lebar penuh dan pinggir, kapsyen, kuilt, kotak cahaya dan rujukan.", "id": "Gambar kolom, lebar penuh, dan pinggir, keterangan, quilt, lightbox, dan rujukan.", "fa": "شکل‌های ستونی، تمام‌عرض و حاشیه‌ای، شرح تصویرها، موزاییک‌ها، جعبه‌نوری و ارجاع‌ها.", "be": "Малюнкі ў калонцы, на ўсю шырыню і на палях, подпісы, мазаікі, прагляд у поўнаэкранным рэжыме і спасылкі.", "ne": "स्तम्भ, पूर्ण-चौडाइ र सीमान्त फिगरहरू, क्याप्सनहरू, क्विल्टहरू, लाइटबक्स र सन्दर्भहरू।", "th": "ภาพประกอบแบบคอลัมน์ เต็มความกว้าง และริมขอบ คำบรรยายภาพ ภาพปะติด กล่องไฟส่องภาพ และการอ้างอิง", "uz": "Ustun, to'liq kenglik va hoshiya rasmlari, izohlar, kolajlar, yorug'lik oynasi va havolalar.", "am": "የአምድ፣ ሙሉ-ስፋትና ኅዳግ ስዕሎች፣ መግለጫ ጽሑፎች፣ ስፌቶች፣ ብርሃን-ሳጥንና ማጣቀሻዎች።", "sa": "स्तम्भ-, पूर्णविस्तार-, सीमा-चित्राणि, शीर्षकाणि, चित्रजालानि, प्रकाशपेटिका (lightbox), निर्देशाश्च।", "ga": "Figiúir cholúin, lánleithid agus imill, foscríbhinní, cuiltí, bosca solais agus tagairtí.", "ka": "სვეტის, სრული სიგანისა და მინდვრის ფიგურები, წარწერები, მოზაიკები, lightbox და მითითებები.", "kh": "រូបភាពជួរឈរ ពេញទទឹង និងរឹម ព្រមទាំងចំណងជើង ក្បឿងរូបភាព ប្រអប់បំភ្លឺ និងការយោង។" },
   "Inline shorthands: ^^new thought^^, &&lead-in&&, @@CJK drop cap@@.": { "zh": "行内简写：^^新思路^^、&&引导词&&、@@中文首字下沉@@。", "ja": "インライン簡易記法：^^ニューソート^^、&&リードイン&&、@@CJK ドロップキャップ@@。", "ko": "인라인 축약 표기: ^^새 생각^^, &&리드인&&, @@CJK 첫 글자 강조@@.", "fr": "Raccourcis en ligne : ^^nouvelle idée^^, &&amorce&&, @@lettrine CJC@@.", "it": "Scorciatoie in linea: ^^nuovo pensiero^^, &&testo introduttivo&&, @@capolettera CJK@@.", "es": "Abreviaturas en línea: ^^nuevo pensamiento^^, &&entrada&&, @@capitular CJK@@.", "zh-tw": "行內簡寫：^^新思路^^、&&引導詞&&、@@中文首字下沉@@。", "de": "Kurzschreibweisen im Fließtext: ^^neuer Gedanke^^, &&Anfangsworte&&, @@CJK-Initiale@@.", "pt": "Abreviaturas em linha: ^^novo pensamento^^, &&entrada&&, @@capitular CJK@@.", "ru": "Встроенные сокращения: ^^новая мысль^^, &&вводная фраза&&, @@буквица CJK@@.", "uk": "Внутрішньорядкові скорочення: ^^нова думка^^, &&вступне слово&&, @@велика ієрогліфічна літера@@.", "pl": "Skróty w tekście: ^^nowa myśl^^, &&zapowiedź&&, @@inicjał CJK@@.", "nl": "Inline afkortingen: ^^nieuwe gedachte^^, &&inleiding&&, @@CJK-initiaal@@.", "tr": "Satır içi kısayollar: ^^yeni düşünce^^, &&giriş ifadesi&&, @@ÇJK büyük baş harf@@.", "pt-br": "Abreviações em linha: ^^novo pensamento^^, &&introdução&&, @@capitular CJK@@.", "cs": "Vložené zkratky: ^^nová myšlenka^^, &&úvodní slovo&&, @@CJK iniciála@@.", "sk": "Vložené skratky: ^^nová myšlienka^^, &&úvodné slovo&&, @@iniciála CJK@@.", "da": "Indlejrede genveje: ^^ny tanke^^, &&optakt&&, @@CJK-versal@@.", "ar": "اختصارات مضمّنة: ^^فكرة جديدة^^، &&عبارة استهلالية&&، @@حرف استهلالي بارز بأسلوب شرق آسيا@@.", "sr": "Уграђене скраћенице: ^^нова мисао^^, &&уводна реч&&, @@иницијал за КЈК писмо@@.", "bn": "ইনলাইন সংক্ষিপ্ত রূপ: ^^নতুন চিন্তা^^, &&সূচনা-শব্দ&&, @@CJK ড্রপ ক্যাপ@@।", "ca": "Dreceres en línia: ^^idea nova^^, &&text d’entrada&&, @@lletra capital CJC@@.", "el": "Εσωτερικές συντομογραφίες: ^^νέα σκέψη^^, &&εισαγωγική φράση&&, @@αρχικό γράμμα CJK@@.", "ro": "Prescurtări în linie: ^^gând nou^^, &&text introductiv&&, @@literă capitală CJK@@.", "sv": "Infogade förkortningar: ^^ny tanke^^, &&ingress&&, @@CJK-initial@@.", "fi": "Rivinsisäiset pikamerkinnät: ^^new thought^^, &&lead-in&&, @@CJK drop cap@@.", "hu": "Beágyazott rövidítések: ^^új gondolat^^, &&bevezetés&&, @@KJK iniciálé@@.", "sq": "Shkurtime brendashkrimore: ^^mendim i ri^^, &&hyrje&&, @@germë e madhe fillestare CJK@@.", "no": "Innlinje-forkortelser: ^^ny tanke^^, &&inngang&&, @@CJK-versal@@.", "lv": "Iekļautie saīsinājumi: ^^jauna doma^^, &&ievads&&, @@CJK lielais sākumburts@@.", "vi": "Viết tắt trong dòng: ^^ý mới^^, &&dẫn nhập&&, @@chữ cái lớn CJK@@.", "he": "קיצורי דרך בתוך הטקסט: ^^מחשבה חדשה^^, &&מבוא&&, @@אות פותחת סינית-יפנית-קוריאנית@@.", "ms": "Singkatan sebaris: ^^fikiran baharu^^, &&pengantar&&, @@huruf besar gantung CJK@@.", "id": "Singkatan sisipan: ^^pikiran baru^^, &&pembuka&&, @@kapital turun CJK@@.", "fa": "میان‌بُرهای درون‌خطی: ^^فکر نو^^، &&درآمد&&، @@حرف بزرگ آغازین CJK@@.", "be": "Унутрырадковыя скарачэнні: ^^новая думка^^, &&уступнае слова&&, @@вялікая іерагліфічная літара@@.", "ne": "इनलाइन सङ्क्षिप्तिकरण: ^^नयाँ विचार^^, &&लिड-इन&&, @@CJK ड्रप क्याप@@।", "th": "อักษรย่อในบรรทัด: ^^ความคิดใหม่^^, &&คำนำโยง&&, @@อักษรขนาดใหญ่นำบรรทัดแบบ CJK@@", "uz": "Ichki qisqartmalar: ^^yangi fikr^^, &&kirish jumlasi&&, @@CJK katta harf@@.", "am": "የውስጠ-መስመር አቋራጭ ምልክቶች፦ ^^አዲስ ሐሳብ^^, &&መግቢያ ቃል&&, @@CJK ጠብታ-አቢይ@@.", "sa": "अन्तर्रेखा-संक्षेपाः: ^^नूतनविचारः^^, &&प्रस्तावना&&, @@CJK-बृहदक्षरम्@@।", "ga": "Giorrúcháin inlíne: ^^smaoineamh nua^^, &&réamhrá&&, @@ceannlitir thitime CJK@@.", "ka": "ტექსტშივე შემოკლებული ჩანაწერები: ^^ახალი აზრი^^, &&შემყვანი ფრაზა&&, @@CJK ინიციალი@@.", "kh": "អក្សរកាត់ក្នុងបន្ទាត់៖ ^^គំនិតថ្មី^^, &&ឃ្លាដើម&&, @@អក្សរធំដំបូងបន្ទាត់ CJK@@។" },
   "Sidenotes and marginnotes in Reading view.": { "zh": "阅读视图中的旁注与边注。", "ja": "閲覧モードでの傍注と余白注。", "ko": "읽기 보기에서의 사이드노트와 여백노트.", "fr": "Notes latérales et notes marginales en mode Lecture.", "it": "Note a margine nella vista di lettura.", "es": "Notas laterales y notas marginales en la vista de lectura.", "zh-tw": "閱讀檢視中的旁註與邊註。", "de": "Randnoten und Marginalien in der Leseansicht.", "pt": "Notas laterais e notas de margem na vista de leitura.", "ru": "Боковые заметки и заметки на полях в режиме чтения.", "uk": "Бічні примітки та примітки на полях у режимі читання.", "pl": "Notatki boczne i notatki na marginesie w widoku odczytu.", "nl": "Kanttekeningen en margenotities in Leesweergave.", "tr": "Okuma görünümünde kenar notları ve marj notları.", "pt-br": "Notas laterais e notas de margem no modo de leitura.", "cs": "Boční poznámky a poznámky na okraji v náhledu čtení.", "sk": "Bočné poznámky a poznámky na okraji v zobrazení Čítanie.", "da": "Sidenoter og marginnoter i læsevisning.", "ar": "الملاحظات الجانبية والملاحظات الهامشية في عرض القراءة.", "sr": "Бочне белешке и белешке на маргини у режиму читања.", "bn": "পঠন ভিউতে পার্শ্বটীকা ও মার্জিন টীকা।", "ca": "Notes laterals i notes al marge a la vista de lectura.", "el": "Πλευρικές σημειώσεις και σημειώσεις περιθωρίου στην προβολή ανάγνωσης.", "ro": "Note laterale și note marginale în modul de citire.", "sv": "Sidnoter och marginalnoter i läsvyn.", "fi": "Sivuhuomautukset ja marginaalihuomautukset lukunäkymässä.", "hu": "Széljegyzetek és lapszéli jegyzetek olvasási nézetben.", "sq": "Shënime anësore dhe shënime në margjinë në pamjen e Leximit.", "no": "Sidenotater og margnotater i lesevisning.", "lv": "Sānu piezīmes un piezīmes malā lasīšanas skatā.", "vi": "Ghi chú bên và ghi chú lề trong chế độ xem Đọc.", "he": "הערות צד והערות שוליים בתצוגת קריאה.", "ms": "Nota sisi dan nota pinggir dalam paparan Bacaan.", "id": "Catatan samping dan catatan pinggir dalam tampilan Baca.", "fa": "یادداشت‌های کناری و یادداشت‌های حاشیه در نمای خواندن.", "be": "Бакавыя заўвагі і заўвагі на палях у рэжыме чытання.", "ne": "पठन दृश्यमा छेउ टिप्पणी र सीमान्त टिप्पणीहरू।", "th": "หมายเหตุข้างและหมายเหตุริมขอบในมุมมองการอ่าน", "uz": "O'qish ko'rinishidagi yon izohlar va hoshiya izohlari.", "am": "የጎንና የኅዳግ ማስታወሻዎች በንባብ እይታ ውስጥ።", "sa": "पठनदृश्ये पार्श्वटिप्पण्यः सीमाटिप्पण्यश्च।", "ga": "Nótaí taoibh agus nótaí imill san amharc Léitheoireachta.", "ka": "გვერდითი და მინდვრის შენიშვნები კითხვის რეჟიმში.", "kh": "ចំណាំចំហៀង និងចំណាំរឹមនៅក្នុងទិដ្ឋភាពអាន។" },
+  "A two-panel layout after Roam Research: a main panel and a sidebar panel, flat stacked tabs, and one command to hide both sidebars. Off by default.": { "zh": "仿 Roam Research 的双窗格布局：一个主窗格与一个侧栏窗格，扁平的堆叠标签页，以及一条隐藏两侧侧边栏的命令。默认关闭。", "ja": "Roam Research にならった二ペイン構成：メインペインとサイドペイン、平らなスタックタブ、両サイドバーを隠す一つのコマンド。既定ではオフ。", "ko": "Roam Research를 본뜬 두 패널 레이아웃: 메인 패널과 사이드 패널, 납작하게 쌓인 탭, 양쪽 사이드바를 숨기는 명령어 하나. 기본값은 꺼짐.", "fr": "Une disposition à deux panneaux inspirée de Roam Research : un panneau principal et un panneau latéral, des onglets empilés à plat, et une seule commande pour masquer les deux barres latérales. Désactivée par défaut.", "it": "Una disposizione a due pannelli sul modello di Roam Research: un pannello principale e un pannello laterale, schede impilate piatte e un solo comando per nascondere entrambe le barre laterali. Disattivata per impostazione predefinita.", "es": "Una disposición de dos paneles a la manera de Roam Research: un panel principal y un panel lateral, pestañas apiladas planas y un solo comando para ocultar ambas barras laterales. Desactivada de forma predeterminada.", "zh-tw": "仿 Roam Research 的雙窗格版面：一個主窗格與一個側欄窗格，扁平的堆疊分頁，以及一條隱藏兩側側邊欄的命令。預設關閉。", "de": "Ein Layout mit zwei Panels nach dem Vorbild von Roam Research: ein Hauptpanel und ein Seitenpanel, flach gestapelte Tabs und ein Befehl, der beide Seitenleisten ausblendet. Standardmäßig aus.", "pt": "Uma disposição em dois painéis à maneira do Roam Research: um painel principal e um painel lateral, separadores empilhados planos e um único comando para ocultar ambas as barras laterais. Desativada por predefinição.", "ru": "Двухколоночная раскладка по образцу Roam Research: главная колонка и боковая колонка, плоские вкладки в стопке и одна команда для скрытия обеих боковых панелей. По умолчанию выключено.", "uk": "Двоколонкова розкладка за зразком Roam Research: головна колонка й бічна колонка, пласкі вкладки в стосі та одна команда, що приховує обидві бічні панелі. Типово вимкнено.", "pl": "Układ dwóch paneli na wzór Roam Research: panel główny i panel boczny, płaskie karty w stosie oraz jedno polecenie ukrywające oba paski boczne. Domyślnie wyłączone.", "nl": "Een indeling met twee panelen naar het voorbeeld van Roam Research: een hoofdpaneel en een zijpaneel, platte gestapelde tabbladen en één commando om beide zijbalken te verbergen. Standaard uit.", "tr": "Roam Research tarzında iki panelli bir düzen: bir ana panel ve bir kenar paneli, düz yığılmış sekmeler ve iki kenar çubuğunu da gizleyen tek bir komut. Varsayılan olarak kapalı.", "pt-br": "Um layout de dois painéis inspirado no Roam Research: um painel principal e um painel lateral, abas empilhadas planas e um único comando para ocultar as duas barras laterais. Desativado por padrão.", "cs": "Dvousloupcové rozvržení po vzoru Roam Research: hlavní sloupec a boční sloupec, ploché karty skládané na sebe a jeden příkaz ke skrytí obou postranních panelů. Ve výchozím stavu vypnuto.", "sk": "Dvojstĺpcové rozloženie podľa vzoru Roam Research: hlavný stĺpec a bočný stĺpec, ploché karty skladané na seba a jeden príkaz na skrytie oboch bočných panelov. Predvolene vypnuté.", "da": "Et layout med to paneler efter forbillede fra Roam Research: et hovedpanel og et sidepanel, flade stablede faner og én kommando til at skjule begge sidebjælker. Slået fra som standard.", "ar": "تخطيط من لوحتين على غرار Roam Research: لوحة رئيسية ولوحة جانبية، وعلامات تبويب مكدّسة مسطّحة، وأمر واحد لإخفاء الشريطين الجانبيين كليهما. معطّل افتراضيًا.", "sr": "Распоред са два панела по узору на Roam Research: главни панел и бочни панел, равне сложене картице и једна наредба која скрива обе бочне траке. Подразумевано искључено.", "bn": "Roam Research-এর আদলে দুই-প্যানেল বিন্যাস: একটি প্রধান প্যানেল ও একটি পার্শ্ব প্যানেল, সমতল স্ট্যাক করা ট্যাব, এবং দুটি সাইডবার লুকানোর একটি কমান্ড। ডিফল্টভাবে বন্ধ।", "ca": "Una disposició de dos panells a la manera de Roam Research: un panell principal i un panell lateral, pestanyes apilades planes i una sola ordre per amagar les dues barres laterals. Desactivada per defecte.", "el": "Διάταξη δύο πλαισίων κατά το πρότυπο του Roam Research: ένα κύριο πλαίσιο και ένα πλευρικό πλαίσιο, επίπεδες στοιβαγμένες καρτέλες και μία εντολή για την απόκρυψη και των δύο πλευρικών στηλών. Ανενεργό από προεπιλογή.", "ro": "O dispunere în două panouri după modelul Roam Research: un panou principal și un panou lateral, file stivuite plate și o singură comandă pentru ascunderea ambelor bare laterale. Dezactivată implicit.", "sv": "En layout med två paneler efter förebild från Roam Research: en huvudpanel och en sidopanel, platta staplade flikar och ett kommando för att dölja båda sidofälten. Av som standard.", "fi": "Roam Researchin mallin mukainen kahden paneelin asettelu: pääpaneeli ja sivupaneeli, litteät pinotut välilehdet ja yksi komento molempien sivupalkkien piilottamiseen. Oletuksena pois päältä.", "hu": "Kétpaneles elrendezés a Roam Research mintájára: fő panel és oldalpanel, lapos halmozott lapok, valamint egyetlen parancs mindkét oldalsáv elrejtéséhez. Alapértelmezés szerint ki van kapcsolva.", "sq": "Një paraqitje me dy panele sipas Roam Research: një panel kryesor dhe një panel anësor, skeda të grumbulluara të sheshta dhe një komandë e vetme për fshehjen e të dy shiritave anësorë. Joaktive si parazgjedhje.", "no": "Et oppsett med to ruter etter mønster fra Roam Research: en hovedrute og en siderute, flate stablede faner og én kommando som skjuler begge sidefeltene. Av som standard.", "lv": "Divu paneļu izkārtojums pēc Roam Research parauga: galvenais panelis un sānu panelis, plakanas sakrautas cilnes un viena komanda abu sānjoslu paslēpšanai. Pēc noklusējuma izslēgts.", "vi": "Bố cục hai khung theo kiểu Roam Research: một khung chính và một khung bên, thẻ xếp chồng dạng phẳng, cùng một lệnh để ẩn cả hai thanh bên. Tắt theo mặc định.", "he": "פריסה של שתי חלוניות בדומה ל-Roam Research: חלונית ראשית וחלונית צד, לשוניות מוערמות שטוחות ופקודה אחת להסתרת שני סרגלי הצד. כבוי כברירת מחדל.", "ms": "Susun atur dua panel mengikut Roam Research: panel utama dan panel sisi, tab bertindan yang rata, dan satu arahan untuk menyembunyikan kedua-dua bar sisi. Dimatikan secara lalai.", "id": "Tata letak dua panel ala Roam Research: panel utama dan panel samping, tab bertumpuk yang datar, dan satu perintah untuk menyembunyikan kedua bilah sisi. Nonaktif secara default.", "fa": "چیدمانی دوپنلی به شیوهٔ Roam Research: یک پنل اصلی و یک پنل کناری، برگه‌های انباشتهٔ تخت، و یک فرمان برای پنهان‌کردن هر دو نوار کناری. به‌طور پیش‌فرض خاموش.", "be": "Двухкалонкавая раскладка паводле Roam Research: галоўная калонка і бакавая калонка, пляскатыя ўкладкі ў стосе і адна каманда, якая хавае абедзве бакавыя панэлі. Прадвызначана выключана.", "ne": "Roam Research को शैलीमा दुई-प्यानल लेआउट: एउटा मुख्य प्यानल र एउटा साइड प्यानल, समतल थाक लगाइएका ट्याबहरू, र दुवै साइडबार लुकाउने एउटा आदेश। पूर्वनिर्धारित रूपमा बन्द।", "th": "เค้าโครงสองแผงตามแบบ Roam Research: แผงหลักและแผงข้าง แท็บซ้อนแบบแบน และคำสั่งเดียวสำหรับซ่อนแถบด้านข้างทั้งสอง ปิดไว้โดยค่าเริ่มต้น", "uz": "Roam Research uslubidagi ikki ustunli tartib: asosiy ustun va yon ustun, tekis taxlangan yorliqlar hamda ikkala yon panelni yashiradigan bitta buyruq. Odatda o'chiq.", "am": "በRoam Research አምሳል የተሠራ ባለሁለት ፓነል አቀማመጥ፦ ዋና ፓነልና የጎን ፓነል፣ ጠፍጣፋ የተደራረቡ ትሮች፣ እና ሁለቱንም የጎን አሞሌዎች የሚደብቅ አንድ ትእዛዝ። በነባሪ ጠፍቷል።", "sa": "Roam Research-अनुसारी द्विफलक-विन्यासः — मुख्यफलकं पार्श्वफलकं च, समतलानि स्तूपीकृत-टैब्-पत्राणि, उभयोः पार्श्वपट्टिकयोः गोपनाय एकः आदेशश्च। पूर्वनिर्धारितरूपेण निष्क्रियः।", "ga": "Leagan amach dhá phainéal i modh Roam Research: príomhphainéal agus painéal taoibh, cluaisíní cruachta cothroma, agus ordú amháin chun an dá bharra taoibh a fholú. As de réir réamhshocraithe.", "ka": "ორპანელიანი განლაგება Roam Research-ის მიხედვით: მთავარი პანელი და გვერდითი პანელი, ბრტყელი დაწყობილი ჩანართები და ერთი ბრძანება ორივე გვერდითი ზოლის დასამალად. ნაგულისხმევად გამორთულია.", "kh": "ប្លង់ពីរបន្ទះតាមបែប Roam Research៖ បន្ទះមេ និងបន្ទះចំហៀង ផ្ទាំងជង់រាបស្មើ និងពាក្យបញ្ជាមួយសម្រាប់លាក់របារចំហៀងទាំងពីរ។ បិទតាមលំនាំដើម។" },
   "Tufte Suite: module \"": { "zh": "Tufte Suite：模块 “", "ja": "Tufte Suite：モジュール「", "ko": "Tufte Suite: 모듈 \"", "fr": "Tufte Suite : le module « ", "it": "Tufte Suite: il modulo \"", "es": "Tufte Suite: el módulo «", "zh-tw": "Tufte Suite：模組 「", "de": "Tufte Suite: Modul „", "pt": "Tufte Suite: o módulo \"", "ru": "Tufte Suite: модуль «", "uk": "Tufte Suite: модуль «", "pl": "Tufte Suite: moduł „", "nl": "Tufte Suite: module \"", "tr": "Tufte Suite: modül \"", "pt-br": "Tufte Suite: módulo \"", "cs": "Tufte Suite: modul „", "sk": "Tufte Suite: modul „", "da": "Tufte Suite: modulet \"", "ar": "Tufte Suite: الوحدة \"", "sr": "Tufte Suite: модул „", "bn": "Tufte Suite: মডিউল \"", "ca": "Tufte Suite: el mòdul «", "el": "Tufte Suite: η ενότητα «", "ro": "Tufte Suite: modulul „", "sv": "Tufte Suite: modulen \"", "fi": "Tufte Suite: moduuli \"", "hu": "Tufte Suite: a(z) \"", "sq": "Tufte Suite: moduli \"", "no": "Tufte Suite: modulen «", "lv": "Tufte Suite: modulis “", "vi": "Tufte Suite: mô-đun \"", "he": "Tufte Suite: המודול \"", "ms": "Tufte Suite: modul \"", "id": "Tufte Suite: modul \"", "fa": "Tufte Suite: ماژول \"", "be": "Tufte Suite: модуль «", "ne": "Tufte Suite: मोड्युल \"", "th": "Tufte Suite: โมดูล “", "uz": "Tufte Suite: modul \"", "am": "Tufte Suite፦ ሞጁል \"", "sa": "Tufte Suite: अवयवः \"", "ga": "Tufte Suite: theip ar an modúl \"", "ka": "Tufte Suite: მოდულმა \"", "kh": "Tufte Suite៖ ម៉ូឌុល \"" },
   "\" failed to load - see developer console.": { "zh": "” 加载失败 — 请查看开发者控制台。", "ja": "」の読み込みに失敗しました — 開発者コンソールを確認してください。", "ko": "\" 로드에 실패했습니다 — 개발자 콘솔을 확인하세요.", "fr": " » n'a pas pu se charger — consultez la console développeur.", "it": "\" non è riuscito a caricarsi — controlla la console sviluppatore.", "es": "» no se pudo cargar - consulta la consola de desarrollador.", "zh-tw": "」 載入失敗 — 請檢視開發者控制檯。", "de": "“ konnte nicht geladen werden – siehe Entwicklerkonsole.", "pt": "\" falhou o carregamento — consulte a consola de programador.", "ru": "» не удалось загрузить — см. консоль разработчика.", "uk": "» не вдалося завантажити — див. консоль розробника.", "pl": "” nie został wczytany — sprawdź konsolę deweloperską.", "nl": "\" kon niet worden geladen - zie de ontwikkelaarsconsole.", "tr": "\" yüklenemedi - geliştirici konsoluna bakın.", "pt-br": "\" falhou ao carregar - veja o console do desenvolvedor.", "cs": "“ se nepodařilo načíst — viz konzole vývojáře.", "sk": "“ sa nepodarilo načítať - pozrite konzolu vývojára.", "da": "\" kunne ikke indlæses - se udviklerkonsollen.", "ar": "\" فشل تحميلها - راجع وحدة تحكم المطوّرين.", "sr": "“ није успео да се учита — погледајте конзолу за програмере.", "bn": "\" লোড করা যায়নি — ডেভেলপার কনসোল দেখুন।", "ca": "» no s’ha pogut carregar - consulta la consola de desenvolupador.", "el": "» απέτυχε να φορτωθεί - δείτε την κονσόλα προγραμματιστή.", "ro": "” nu s-a încărcat - consultați consola pentru dezvoltatori.", "sv": "\" kunde inte läsas in - se utvecklarkonsolen.", "fi": "\" ei latautunut - katso kehittäjän konsoli.", "hu": "\" modul betöltése nem sikerült - lásd a fejlesztői konzolt.", "sq": "\" nuk u ngarkua dot - shihni konsolën e zhvilluesit.", "no": "» kunne ikke lastes inn – se utviklerkonsollen.", "lv": "” netika ielādēts — skatiet izstrādātāja konsoli.", "vi": "\" tải không thành công - xem bảng điều khiển nhà phát triển.", "he": "\" נכשל בטעינה — יש לעיין בקונסולת המפתחים.", "ms": "\" gagal dimuatkan - lihat konsol pembangun.", "id": "\" gagal dimuat - lihat konsol pengembang.", "fa": "\" بارگذاری نشد - کنسول توسعه‌دهنده را ببینید.", "be": "» не ўдалося загрузіць — гл. кансоль распрацоўшчыка.", "ne": "\" लोड हुन असफल भयो - डेभलपर कन्सोल हेर्नुहोस्।", "th": "” โหลดไม่สำเร็จ — ดูคอนโซลนักพัฒนา", "uz": "\" yuklanmadi - dasturchi konsolini ko'ring.", "am": "\" መጫን አልተሳካም - ገንቢ ኮንሶልን ይመልከቱ።", "sa": "\" आरोपयितुं विफलः - विकासक-कन्सोलं पश्यतु।", "ga": "\" a luchtú — féach ar chonsól na bhforbróirí.", "ka": "\" ვერ ჩაიტვირთა — იხილეთ დეველოპერის კონსოლი.", "kh": "\" បរាជ័យក្នុងការផ្ទុក - សូមមើលកុងសូលអ្នកអភិវឌ្ឍន៍។" },
   "Typefaces (Tufte theme)": { "zh": "字体（Tufte 主题）", "ja": "書体（Tufte テーマ）", "ko": "글꼴(Tufte 테마)", "fr": "Polices (thème Tufte)", "it": "Caratteri tipografici (tema Tufte)", "es": "Tipos de letra (tema Tufte)", "zh-tw": "字型（Tufte 主題）", "de": "Schriften (Tufte-Theme)", "pt": "Tipos de letra (tema Tufte)", "ru": "Гарнитуры (тема Tufte)", "uk": "Гарнітури (тема Tufte)", "pl": "Kroje pisma (motyw Tufte)", "nl": "Lettertypen (Tufte-thema)", "tr": "Yazı tipleri (Tufte teması)", "pt-br": "Fontes (tema Tufte)", "cs": "Písma (motiv Tufte)", "sk": "Písma (téma Tufte)", "da": "Skrifttyper (Tufte-tema)", "ar": "المحارف (سمة Tufte)", "sr": "Писма (Tufte тема)", "bn": "হরফ (Tufte থিম)", "ca": "Tipus de lletra (tema Tufte)", "el": "Γραμματοσειρές (θέμα Tufte)", "ro": "Fonturi (tema Tufte)", "sv": "Teckensnitt (Tufte-temat)", "fi": "Kirjasimet (Tufte-teema)", "hu": "Betűtípusok (Tufte téma)", "sq": "Shkronjat (tema Tufte)", "no": "Skrifttyper (Tufte-temaet)", "lv": "Burtveidoli (Tufte tēma)", "vi": "Kiểu chữ (chủ đề Tufte)", "he": "גופנים (ערכת נושא Tufte)", "ms": "Taip muka (tema Tufte)", "id": "Jenis huruf (tema Tufte)", "fa": "قلم‌ها (پوستهٔ Tufte)", "be": "Гарнітуры (тэма Tufte)", "ne": "टाइपफेस (Tufte थिम)", "th": "แบบอักษร (ธีม Tufte)", "uz": "Shriftlar (Tufte mavzusi)", "am": "ቅርጸ-ቁምፊዎች (Tufte ገጽታ)", "sa": "अक्षररूपाणि (Tufte-विषयवस्तु)", "ga": "Clónna (téama Tufte)", "ka": "შრიფტები (თემა Tufte)", "kh": "ពុម្ពអក្សរ (ស្បែក Tufte)" },
@@ -5887,7 +8374,8 @@ var TUFTE_L10N = {
   "Tamil — sans companion": { "zh": "泰米尔文无衬线", "ja": "タミル文字のゴシック系伴走書体", "ko": "타밀 문자 — 산세리프 동반 글꼴", "fr": "Tamoul — compagne sans empattements", "it": "Tamil — accompagnamento senza grazie", "es": "Tamil — acompañante de palo seco", "zh-tw": "泰米爾文無襯線", "de": "Tamilisch – serifenlose Begleitschrift", "pt": "Tâmil — sem serifa companheira", "ru": "Тамильский — сопутствующая без засечек", "uk": "Тамільська — супровідна без засічок", "pl": "Tamilski — bezszeryfowy towarzyszący", "nl": "Tamil — schreeflozebegeleider", "tr": "Tamilce — serifsiz eşlik eden", "pt-br": "Tâmil — companheira sem serifa", "cs": "Tamilština — bezpatkový doprovod", "sk": "Tamilčina — bezpätkový sprievodný font", "da": "Tamil — sans-ledsager", "ar": "التاميلية — المحرف غير المذيّل المرافق", "sr": "Тамилско — пратеће писмо без серифа", "bn": "তামিল — সান-সেরিফ সহচর", "ca": "Tàmil — acompanyant de pal sec", "el": "Ταμιλικά — συνοδευτική χωρίς πατούρες", "ro": "Tamilă — font însoțitor fără serife", "sv": "Tamilska — sällskapssnitt sanserif", "fi": "Tamil — päätteetön rinnakkaiskirjasin", "hu": "Tamil — talp nélküli kísérő", "sq": "Tamile — shoqëruesja pa serifë", "no": "Tamilsk — grotesk-følgeskrift", "lv": "Tamilu — bezserifa pavadošais burtveidols", "vi": "Tamil — chữ đồng hành không chân", "he": "טמילית — גופן ליווי סאנס-סריפי", "ms": "Tamil — pengiring tanpa serif", "id": "Tamil — pendamping sans-serif", "fa": "تامیلی — همراه بدون‌سریف", "be": "Тамільская — спадарожная без засечак", "ne": "तमिल — सेरिफरहित सहयोगी", "th": "ทมิฬ — แบบอักษรไม่มีเชิงประกอบ", "uz": "Tamilcha — serifsiz hamrohi", "am": "ታሚልኛ — የያለ ሰሪፍ ተጓዳኝ", "sa": "तमिलभाषा — सान्स्-सहचरः", "ga": "Tamailis — compánach sans", "ka": "თამილური — უსერიფო თანმხლები", "kh": "តាមីល — គ្មានសេរីហ្វរួម" },
   "The Tamil face behind the sans/data register.": { "zh": "无衬线／数据语境背后的泰米尔文字体。", "ja": "ゴシック体・データ系の背後にあるタミル文字書体です。", "ko": "산세리프·데이터 맥락 뒤에서 쓰이는 타밀 문자 글꼴입니다.", "fr": "La police tamoule associée au registre sans empattements/données.", "it": "Il carattere tamil dietro al registro senza grazie/dati.", "es": "El tipo tamil detrás del registro de palo seco/datos.", "zh-tw": "無襯線／資料語境背後的泰米爾文字型。", "de": "Die tamilische Schrift hinter der serifenlosen Daten-Ebene.", "pt": "O tipo tâmil por detrás do registo sem serifa/dados.", "ru": "Тамильская гарнитура, стоящая за регистром без засечек / для данных.", "uk": "Тамільська гарнітура позаду регістру без засічок/даних.", "pl": "Krój tamilski stojący za rejestrem bezszeryfowym/danych.", "nl": "Het Tamil-lettertype achter het schreefloze/gegevensregister.", "tr": "Serifsiz/veri kaydının arkasındaki Tamilce yazı tipi.", "pt-br": "A fonte tâmil por trás do registro sem serifa/dados.", "cs": "Tamilské písmo za bezpatkovým/datovým registrem.", "sk": "Tamilské písmo za bezpätkovým/dátovým registrom.", "da": "Tamil-skriften bag sans/data-registret.", "ar": "المحرف التاميلي القائم خلف سجلّ البيانات غير المذيّل.", "sr": "Тамилско писмо иза регистра без серифа/података.", "bn": "সান-সেরিফ/ডেটা ধারার পেছনের তামিল হরফ।", "ca": "El tipus tàmil darrere del registre de pal sec i dades.", "el": "Η ταμιλική γραμματοσειρά πίσω από το μητρώο χωρίς πατούρες/δεδομένων.", "ro": "Fontul tamil din spatele registrului fără serife/date.", "sv": "Det tamilska snittet bakom sanserif-/dataregistret.", "fi": "Päätteettömän/data-rekisterin taustalla oleva tamilikirjasin.", "hu": "A talp nélküli/adat regiszter mögötti tamil betűtípus.", "sq": "Fytyra tamile pas regjistrit pa serifë/të dhënave.", "no": "Den tamilske skriften bak grotesk-/dataregisteret.", "lv": "Tamilu burtveidols aiz bezserifa/datu reģistra.", "vi": "Kiểu chữ Tamil đứng sau ngữ cảnh không chân/dữ liệu.", "he": "הגופן הטמילי שמאחורי משלב הסאנס-סריף/הנתונים.", "ms": "Muka Tamil di sebalik daftar tanpa serif/data.", "id": "Jenis huruf Tamil di balik register sans-serif/data.", "fa": "قلم تامیلی پشت گونهٔ بدون‌سریف/داده.", "be": "Тамільская гарнітура за рэгістрам без засечак/даных.", "ne": "सेरिफरहित/डेटा दर्जापछाडिको तमिल फेस।", "th": "แบบอักษรทมิฬที่อยู่เบื้องหลังบริบทไม่มีเชิง/ข้อมูล", "uz": "Serifsiz/ma'lumot registri ortidagi tamil shrifti.", "am": "ከያለ ሰሪፍ/መረጃ መዝገብ ጀርባ ያለው የታሚልኛ ቅርጸ-ቁምፊ።", "sa": "सान्स्/दत्त-स्तरस्य पृष्ठे स्थितं तमिल-अक्षररूपम्।", "ga": "An cló Tamailise taobh thiar den chlár sans/sonraí.", "ka": "თამილური შრიფტი უსერიფო/მონაცემთა რეგისტრის მიღმა.", "kh": "ពុម្ពអក្សរតាមីលនៅពីក្រោយចំណាត់ថ្នាក់គ្មានសេរីហ្វ/ទិន្នន័យ។" },
   "Script default — Tamil Sangam / Nirmala UI": { "zh": "文字默认 — Tamil Sangam / Nirmala UI", "ja": "文字種の既定 — Tamil Sangam / Nirmala UI", "ko": "문자 체계 기본값 — Tamil Sangam / Nirmala UI", "fr": "Par défaut de l'écriture — Tamil Sangam / Nirmala UI", "it": "Predefinito della scrittura — Tamil Sangam / Nirmala UI", "es": "Predeterminado de la escritura — Tamil Sangam / Nirmala UI", "zh-tw": "文字預設 — Tamil Sangam / Nirmala UI", "de": "Schriftsystem-Vorgabe – Tamil Sangam / Nirmala UI", "pt": "Predefinição do sistema de escrita — Tamil Sangam / Nirmala UI", "ru": "По умолчанию для письменности — Tamil Sangam / Nirmala UI", "uk": "Типово для писемності — Tamil Sangam / Nirmala UI", "pl": "Domyślny pisma — Tamil Sangam / Nirmala UI", "nl": "Schriftstandaard — Tamil Sangam / Nirmala UI", "tr": "Yazı sistemi varsayılanı — Tamil Sangam / Nirmala UI", "pt-br": "Padrão da escrita — Tamil Sangam / Nirmala UI", "cs": "Výchozí písma — Tamil Sangam / Nirmala UI", "sk": "Predvolené písmo — Tamil Sangam / Nirmala UI", "da": "Skriftsystemets standard — Tamil Sangam / Nirmala UI", "ar": "افتراضي النظام الكتابي — Tamil Sangam / Nirmala UI", "sr": "Подразумевано за писмо — Tamil Sangam / Nirmala UI", "bn": "লিপি ডিফল্ট — Tamil Sangam / Nirmala UI", "ca": "Per defecte de l’escriptura — Tamil Sangam / Nirmala UI", "el": "Προεπιλογή γραφικού συστήματος — Tamil Sangam / Nirmala UI", "ro": "Implicit scriere — Tamil Sangam / Nirmala UI", "sv": "Skriftsystemets standard — Tamil Sangam / Nirmala UI", "fi": "Kirjoitusjärjestelmän oletus — Tamil Sangam / Nirmala UI", "hu": "Írásrendszer alapértelmezés — Tamil Sangam / Nirmala UI", "sq": "Parazgjedhja e shkrimit — Tamil Sangam / Nirmala UI", "no": "Skriftsystemstandard — Tamil Sangam / Nirmala UI", "lv": "Rakstības sistēmas noklusējums — Tamil Sangam / Nirmala UI", "vi": "Mặc định hệ chữ viết — Tamil Sangam / Nirmala UI", "he": "ברירת המחדל של הכתב — Tamil Sangam / Nirmala UI", "ms": "Lalai skrip — Tamil Sangam / Nirmala UI", "id": "Default aksara — Tamil Sangam / Nirmala UI", "fa": "پیش‌فرض خط — Tamil Sangam / Nirmala UI", "be": "Прадвызначана для пісьменнасці — Tamil Sangam / Nirmala UI", "ne": "लिपि पूर्वनिर्धारित — Tamil Sangam / Nirmala UI", "th": "ค่าเริ่มต้นของระบบตัวอักษร — Tamil Sangam / Nirmala UI", "uz": "Yozuv standarti — Tamil Sangam / Nirmala UI", "am": "የጽሑፍ ነባሪ — Tamil Sangam / Nirmala UI", "sa": "लिपि-पूर्वनिर्धारितम् — Tamil Sangam / Nirmala UI", "ga": "Réamhshocrú na scripte — Tamil Sangam / Nirmala UI", "ka": "დამწერლობის ნაგულისხმევი — Tamil Sangam / Nirmala UI", "kh": "លំនាំដើមអក្សរ — Tamil Sangam / Nirmala UI" },
-  "Noto Sans Tamil (open, all weights)": { "zh": "Noto Sans Tamil（开源，全字重）", "ja": "Noto Sans Tamil（オープン、全ウェイト）", "ko": "Noto Sans Tamil(오픈소스, 전 굵기)", "fr": "Noto Sans Tamil (libre, toutes graisses)", "it": "Noto Sans Tamil (open, tutti i pesi)", "es": "Noto Sans Tamil (abierta, todos los pesos)", "zh-tw": "Noto Sans Tamil（開源，全字重）", "de": "Noto Sans Tamil (offen, alle Stärken)", "pt": "Noto Sans Tamil (aberto, todos os pesos)", "ru": "Noto Sans Tamil (открытая, все насыщенности)", "uk": "Noto Sans Tamil (відкритий, усі насиченості)", "pl": "Noto Sans Tamil (otwarty, wszystkie grubości)", "nl": "Noto Sans Tamil (open, alle gewichten)", "tr": "Noto Sans Tamil (açık kaynak, tüm ağırlıklar)", "pt-br": "Noto Sans Tamil (aberta, todos os pesos)", "cs": "Noto Sans Tamil (otevřené, všechny řezy)", "sk": "Noto Sans Tamil (otvorené, všetky hrúbky)", "da": "Noto Sans Tamil (åben, alle vægte)", "ar": "Noto Sans Tamil (مفتوح، جميع الأوزان)", "sr": "Noto Sans Tamil (отворено, све дебљине)", "bn": "Noto Sans Tamil (উন্মুক্ত, সব ওজন)", "ca": "Noto Sans Tamil (obert, tots els pesos)", "el": "Noto Sans Tamil (ανοιχτή, όλα τα βάρη)", "ro": "Noto Sans Tamil (deschis, toate grosimile)", "sv": "Noto Sans Tamil (öppet, alla vikter)", "fi": "Noto Sans Tamil (avoin, kaikki vahvuudet)", "hu": "Noto Sans Tamil (nyílt, minden vastagságban)", "sq": "Noto Sans Tamil (e hapur, të gjitha peshat)", "no": "Noto Sans Tamil (åpen, alle vekter)", "lv": "Noto Sans Tamil (atvērts, visi biezumi)", "vi": "Noto Sans Tamil (mã nguồn mở, đủ mọi độ đậm)", "he": "Noto Sans Tamil (פתוח, כל המשקלים)", "ms": "Noto Sans Tamil (terbuka, semua berat)", "id": "Noto Sans Tamil (terbuka, semua bobot)", "fa": "Noto Sans Tamil (آزاد، همهٔ وزن‌ها)", "be": "Noto Sans Tamil (адкрыты, усе насычанасці)", "ne": "Noto Sans Tamil (खुला, सबै तौल)", "th": "Noto Sans Tamil (แบบเปิด มีทุกน้ำหนัก)", "uz": "Noto Sans Tamil (ochiq, barcha qalinliklar)", "am": "Noto Sans Tamil (ክፍት፣ ሁሉም ክብደቶች)", "sa": "Noto Sans Tamil (मुक्तम्, सर्वभाराः)", "ga": "Noto Sans Tamil (oscailte, gach meáchan)", "ka": "Noto Sans Tamil (ღია, ყველა წონა)", "kh": "Noto Sans Tamil (បើកចំហ គ្រប់ទម្ងន់)" }
+  "Noto Sans Tamil (open, all weights)": { "zh": "Noto Sans Tamil（开源，全字重）", "ja": "Noto Sans Tamil（オープン、全ウェイト）", "ko": "Noto Sans Tamil(오픈소스, 전 굵기)", "fr": "Noto Sans Tamil (libre, toutes graisses)", "it": "Noto Sans Tamil (open, tutti i pesi)", "es": "Noto Sans Tamil (abierta, todos los pesos)", "zh-tw": "Noto Sans Tamil（開源，全字重）", "de": "Noto Sans Tamil (offen, alle Stärken)", "pt": "Noto Sans Tamil (aberto, todos os pesos)", "ru": "Noto Sans Tamil (открытая, все насыщенности)", "uk": "Noto Sans Tamil (відкритий, усі насиченості)", "pl": "Noto Sans Tamil (otwarty, wszystkie grubości)", "nl": "Noto Sans Tamil (open, alle gewichten)", "tr": "Noto Sans Tamil (açık kaynak, tüm ağırlıklar)", "pt-br": "Noto Sans Tamil (aberta, todos os pesos)", "cs": "Noto Sans Tamil (otevřené, všechny řezy)", "sk": "Noto Sans Tamil (otvorené, všetky hrúbky)", "da": "Noto Sans Tamil (åben, alle vægte)", "ar": "Noto Sans Tamil (مفتوح، جميع الأوزان)", "sr": "Noto Sans Tamil (отворено, све дебљине)", "bn": "Noto Sans Tamil (উন্মুক্ত, সব ওজন)", "ca": "Noto Sans Tamil (obert, tots els pesos)", "el": "Noto Sans Tamil (ανοιχτή, όλα τα βάρη)", "ro": "Noto Sans Tamil (deschis, toate grosimile)", "sv": "Noto Sans Tamil (öppet, alla vikter)", "fi": "Noto Sans Tamil (avoin, kaikki vahvuudet)", "hu": "Noto Sans Tamil (nyílt, minden vastagságban)", "sq": "Noto Sans Tamil (e hapur, të gjitha peshat)", "no": "Noto Sans Tamil (åpen, alle vekter)", "lv": "Noto Sans Tamil (atvērts, visi biezumi)", "vi": "Noto Sans Tamil (mã nguồn mở, đủ mọi độ đậm)", "he": "Noto Sans Tamil (פתוח, כל המשקלים)", "ms": "Noto Sans Tamil (terbuka, semua berat)", "id": "Noto Sans Tamil (terbuka, semua bobot)", "fa": "Noto Sans Tamil (آزاد، همهٔ وزن‌ها)", "be": "Noto Sans Tamil (адкрыты, усе насычанасці)", "ne": "Noto Sans Tamil (खुला, सबै तौल)", "th": "Noto Sans Tamil (แบบเปิด มีทุกน้ำหนัก)", "uz": "Noto Sans Tamil (ochiq, barcha qalinliklar)", "am": "Noto Sans Tamil (ክፍት፣ ሁሉም ክብደቶች)", "sa": "Noto Sans Tamil (मुक्तम्, सर्वभाराः)", "ga": "Noto Sans Tamil (oscailte, gach meáchan)", "ka": "Noto Sans Tamil (ღია, ყველა წონა)", "kh": "Noto Sans Tamil (បើកចំហ គ្រប់ទម្ងន់)" },
+  "Pins and icons for the file explorer: pinned files and folders sort first and are set larger, and any item can carry an icon in a color of your choice.": { "zh": "文件列表的置顶与图标：置顶的文件和文件夹排在最前，字号更大；任意项目都可带上一个图标，颜色由你选择。", "ja": "ファイルエクスプローラのピンとアイコン：ピン留めしたファイルやフォルダは先頭に並び、一段大きく組まれます。どの項目にも好きな色のアイコンを付けられます。", "ko": "파일 탐색기를 위한 고정과 아이콘: 고정된 파일과 폴더는 맨 앞에 정렬되고 더 크게 조판되며, 어떤 항목이든 원하는 색상의 아이콘을 달 수 있습니다.", "fr": "Épingles et icônes pour l'explorateur de fichiers : les fichiers et dossiers épinglés se classent en tête, composés plus grands, et tout élément peut porter une icône dans la couleur de votre choix.", "it": "Elementi appuntati e icone per Esplora file: file e cartelle appuntati vengono ordinati per primi e composti più grandi, e ogni elemento può portare un'icona nel colore che preferisci.", "es": "Elementos fijados e iconos para el explorador de archivos: los archivos y carpetas fijados se ordenan primero y se componen más grandes, y cualquier elemento puede llevar un icono del color que elijas.", "zh-tw": "檔案瀏覽器的釘選與圖示：釘選的檔案與資料夾排在最前，字級更大；任何項目都可帶上一個圖示，顏色由你選擇。", "de": "Anheftungen und Symbole für den Dateiexplorer: Angeheftete Dateien und Ordner stehen zuerst und werden größer gesetzt, und jeder Eintrag kann ein Symbol in einer Farbe nach Wahl tragen.", "pt": "Fixações e ícones para o explorador de ficheiros: os ficheiros e pastas fixados ordenam-se primeiro e são compostos maiores, e qualquer item pode ter um ícone na cor que escolher.", "ru": "Закрепление и иконки для файлового менеджера: закреплённые файлы и папки идут первыми и набираются крупнее, а любому элементу можно назначить иконку в цвете по вашему выбору.", "uk": "Закріплення й іконки для файлового менеджера: закріплені файли й папки йдуть першими та набираються більшими, а будь-якому елементу можна призначити іконку в кольорі на ваш вибір.", "pl": "Przypięcia i ikonki w eksploratorze plików: przypięte pliki i foldery są sortowane na początku i składane większym krojem, a każdy element może mieć ikonkę w wybranym przez ciebie kolorze.", "nl": "Vastgezette items en iconen voor de verkenner: vastgezette bestanden en mappen staan bovenaan en worden groter gezet, en elk item kan een icoon dragen in een kleur naar keuze.", "tr": "Dosya Gezgini için iğnelemeler ve simgeler: iğnelenmiş dosya ve klasörler önce sıralanır, daha büyük dizilir; her öğe dilediğiniz renkte bir simge taşıyabilir.", "pt-br": "Fixações e ícones para o explorador de arquivos: arquivos e pastas fixados aparecem primeiro e são compostos maiores, e qualquer item pode ter um ícone na cor que você escolher.", "cs": "Připnutí a ikony pro průzkumník souborů: připnuté soubory a složky se řadí na začátek a sázejí se větší a každá položka může nést ikonu v barvě podle vašeho výběru.", "sk": "Pripnutia a ikony pre prieskumník súborov: pripnuté súbory a priečinky sa radia na začiatok a sádžu sa väčšie a každá položka môže niesť ikonu vo farbe podľa vášho výberu.", "da": "Fastgørelser og ikoner til filstifinderen: fastgjorte filer og mapper sorteres først og sættes større, og ethvert element kan bære et ikon i en farve efter eget valg.", "ar": "تثبيتات وأيقونات لمستكشف الملفات: تُرتَّب الملفات والمجلدات المثبّتة أولًا وتُصَفّ بحجم أكبر، ويمكن لأي عنصر أن يحمل أيقونة باللون الذي تختاره.", "sr": "Прикачивање и иконе за претраживач фајлова: прикачени фајлови и фасцикле поређани су први и сложени крупније, а свака ставка може да носи икону у боји по вашем избору.", "bn": "ফাইল এক্সপ্লোরারের জন্য পিন ও আইকন: পিন করা ফাইল ও ফোল্ডার সবার আগে সাজানো হয় এবং বড় করে সেট হয়, আর যেকোনো আইটেম আপনার পছন্দের রঙে একটি আইকন বহন করতে পারে।", "ca": "Elements fixats i icones per a l’explorador de fitxers: els fitxers i carpetes fixats s’ordenen primer i es componen més grans, i qualsevol element pot dur una icona del color que triïs.", "el": "Καρφιτσώματα και εικονίδια για την Εξερεύνηση Αρχείων: τα καρφιτσωμένα αρχεία και οι φάκελοι ταξινομούνται πρώτα και στοιχειοθετούνται μεγαλύτερα, και κάθε στοιχείο μπορεί να φέρει ένα εικονίδιο στο χρώμα της επιλογής σας.", "ro": "Fixări și pictograme pentru exploratorul de fișiere: fișierele și dosarele fixate apar primele și sunt culese mai mari, iar orice element poate purta o pictogramă într-o culoare la alegere.", "sv": "Fästningar och ikoner för filutforskaren: fästa filer och mappar sorteras först och sätts större, och varje objekt kan bära en ikon i valfri färg.", "fi": "Kiinnitykset ja kuvakkeet tiedostoselaimeen: kiinnitetyt tiedostot ja kansiot lajitellaan ensimmäisiksi ja ladotaan suurempina, ja mille tahansa kohteelle voi antaa kuvakkeen haluamallasi värillä.", "hu": "Rögzítés és ikonok a fájlkezelőhöz: a rögzített fájlok és mappák elöl állnak, nagyobb betűvel szedve, és bármely elem kaphat ikont a választott színben.", "sq": "Ngulitje dhe ikona për eksploruesin e dokumenteve: skedarët dhe dosjet e ngulitura renditen të parat dhe radhiten më të mëdha, dhe çdo element mund të mbajë një ikonë në një ngjyrë sipas zgjedhjes suaj.", "no": "Festing og ikoner for filutforskeren: festede filer og mapper sorteres først og settes større, og ethvert element kan bære et ikon i en farge du selv velger.", "lv": "Piespraušana un ikonas failu pārlūkam: piespraustie faili un mapes tiek kārtoti pirmie un salikti lielāki, un jebkuram vienumam var piešķirt ikonu jūsu izvēlētā krāsā.", "vi": "Ghim và biểu tượng cho trình duyệt tệp: tệp và thư mục được ghim xếp lên trước, chữ lớn hơn, và mọi mục đều có thể mang một biểu tượng với màu bạn chọn.", "he": "הצמדות וסמלים לסייר הקבצים: קבצים ותיקיות מוצמדים ממוינים ראשונים ונסדרים גדולים יותר, וכל פריט יכול לשאת סמל בצבע לבחירתך.", "ms": "Semat dan ikon untuk peneroka fail: fail dan folder yang disemat diisih dahulu serta diset lebih besar, dan mana-mana item boleh membawa ikon dalam warna pilihan anda.", "id": "Sematan dan ikon untuk penjelajah berkas: berkas dan folder yang disematkan diurutkan paling awal serta disetel lebih besar, dan setiap item dapat membawa ikon dengan warna pilihan Anda.", "fa": "سنجاق‌ها و نمادها برای مرورگر پرونده: فایل‌ها و پوشه‌های سنجاق‌شده نخست مرتب می‌شوند و بزرگ‌تر حروف‌چینی می‌شوند، و هر موردی می‌تواند نمادی به رنگ دلخواه شما داشته باشد.", "be": "Замацаванне і значкі для правадніка: замацаваныя файлы і папкі ідуць першымі і набіраюцца буйнейшымі, а любому элементу можна прызначыць значок у колеры на ваш выбар.", "ne": "फाइल एक्सप्लोररका लागि पिन र आइकनहरू: पिन गरिएका फाइल र फोल्डरहरू सबैभन्दा पहिले क्रमबद्ध हुन्छन् र ठूलो गरी सेट गरिन्छन्, र कुनै पनि वस्तुले तपाईंले रोजेको रङमा आइकन बोक्न सक्छ।", "th": "หมุดและไอคอนสำหรับตัวสำรวจไฟล์: ไฟล์และโฟลเดอร์ที่ปักหมุดจะเรียงขึ้นก่อน และเรียงพิมพ์ใหญ่กว่า ส่วนรายการใดก็มีไอคอนในสีที่คุณเลือกได้", "uz": "Fayl menejeri uchun qadashlar va ikonkalar: qadalgan fayl va jildlar birinchi bo'lib saralanadi, kattaroq teriladi, istalgan element esa o'zingiz tanlagan rangdagi ikonkaga ega bo'lishi mumkin.", "am": "ለፋይል አሳሹ ፒን የተደረጉ ንጥሎችና አይኮኖች፦ ፒን የተደረጉ ፋይሎችና አቃፊዎች ቀድመው ይደረደራሉ፣ ተልቀውም ይቀመጣሉ፤ ማንኛውም ንጥል በመረጡት ቀለም አይኮን ሊይዝ ይችላል።", "sa": "सञ्चयान्वेषकाय कीलनानि चित्रकाणि च — कीलितानि सञ्चय-सञ्चिका-वस्तूनि प्रथमं क्रम्यन्ते बृहत्तराणि च मुद्र्यन्ते, किमपि वस्तु भवदिच्छितवर्णे चित्रकं धारयितुं शक्नोति।", "ga": "Bioráin agus deilbhíní don taiscéalaí comhad: sórtáiltear comhaid agus fillteáin bhioránta ar dtús agus clóchuirtear níos mó iad, agus is féidir le haon mhír deilbhín a iompar i ndath de do rogha féin.", "ka": "მიმაგრებები და ხატულები ფაილების მენეჯერისთვის: მიმაგრებული ფაილები და საქაღალდეები პირველად ლაგდება და უფრო დიდი შრიფტით იწყობა, ხოლო ნებისმიერ ელემენტს შეუძლია ატაროს ხატულა თქვენთვის სასურველ ფერში.", "kh": "ការខ្ទាស់ និងរូបតំណាងសម្រាប់កម្មវិធីរុករកឯកសារ៖ ឯកសារ និងថតដែលបានខ្ទាស់តម្រៀបមុនគេ ហើយត្រូវបានវាយធំជាង ហើយធាតុណាមួយអាចមានរូបតំណាងក្នុងពណ៌ដែលអ្នកជ្រើសរើស។" }
 };
 // TUFTE-L10N:END suite
 // Locale resolution: exact Obsidian language tag first ("zh-tw"), then the
@@ -7062,9 +9550,14 @@ module.exports = class TufteSuitePlugin extends obsidian.Plugin {
     this.app.workspace.onLayoutReady(() => this.warnAboutStandalonePlugins());
   }
 
+  // A stored true/false wins; otherwise the module's own default, which is
+  // ON for all but those declared defaultEnabled: false (Roam Research
+  // Sidebar Mode).
   isModuleEnabled(key) {
     const m = this.suiteData && this.suiteData[MODULES_KEY];
-    return !m || m[key] !== false;
+    if (m && typeof m[key] === "boolean") return m[key];
+    const def = SUBMODULES.find((d) => d.key === key);
+    return !(def && def.defaultEnabled === false);
   }
 
   async setModuleEnabled(key, enabled) {

@@ -19,12 +19,14 @@ const EXPECTED_PATCHES = {
     ]
   ],
   "tufte-inline": [],
-  "tufte-sidenotes": []
+  "tufte-sidenotes": [],
+  "tufte-roam-sidebar": [],
+  "tufte-explorer": []
 };
 
 function checkEmbedding() {
   const suite = fs.readFileSync(load.PLUGIN_PATHS.suite, "utf8");
-  for (const key of ["backlinks", "figures", "inline", "sidenotes"]) {
+  for (const key of ["backlinks", "figures", "inline", "sidenotes", "roam", "explorer"]) {
     const id = load.MANIFESTS[key].id;
     const begin = suite.indexOf("/*<<<TUFTE-SUITE:BEGIN " + id + "/main.js");
     ok(begin >= 0, id + ": BEGIN marker present in the suite");
@@ -48,7 +50,13 @@ const EXPECT = {
   backlinks: { processors: 0, extensions: 0, commands: 0, domListeners: 0, wsEvents: 3 },
   figures: { processors: 1, extensions: 0, commands: 5, domListeners: 4, wsEvents: 4 },
   inline: { processors: 1, extensions: 1, commands: 3, domListeners: 0, wsEvents: 0 },
-  sidenotes: { processors: 1, extensions: 0, commands: 3, domListeners: 2, wsEvents: 3 }
+  sidenotes: { processors: 1, extensions: 0, commands: 3, domListeners: 2, wsEvents: 3 },
+  // In the plain harness env there are no workspace internals to wrap, so
+  // the module loads inert: its one command, nothing else (t13 has the rest).
+  roam: { processors: 0, extensions: 0, commands: 1, domListeners: 0, wsEvents: 0 },
+  // file-menu, files-menu, layout-change, css-change; its two vault
+  // subscriptions are not counted by the plain env (t14 has the rest).
+  explorer: { processors: 0, extensions: 0, commands: 2, domListeners: 0, wsEvents: 4 }
 };
 
 module.exports = async function t8() {

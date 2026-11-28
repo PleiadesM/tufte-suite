@@ -69,7 +69,7 @@ module.exports = async function t7() {
 
   // Baselines that must be non-zero, so the post-unload assertions mean something.
   ok(r.markdownPostProcessors.length === 3, "3 processors before unload");
-  ok(r.commands.size === 11, "11 commands before unload");
+  ok(r.commands.size === 13, "13 commands before unload");
   ok(r.domListeners.length === 6, "6 dom listeners before unload");
   ok(r.settingTabs.length === 1, "1 setting tab before unload");
   ok(r.editorExtensions.length === 1, "1 editor extension before unload");
