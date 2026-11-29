@@ -1,9 +1,9 @@
 {
   "id": "tufte-suite",
   "name": "Tufte Suite",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "minAppVersion": "1.4.0",
-  "description": "Six Tufte modules - Sidenotes, Figures, Inline, Backlinks, Roam Research Sidebar Mode, and Explorer Pins and Icons - bundled as a single plugin with per-module toggles. Disable the standalone plugins while this is enabled.",
+  "description": "Seven Tufte modules - Sidenotes, Figures, Inline, Backlinks, Roam Research Sidebar Mode, Explorer Pins and Icons, and Progress Property - bundled as a single plugin with per-module toggles. Disable the standalone plugins while this is enabled.",
   "author": "Daocheng Lin",
   "authorUrl": "https://github.com/PleiadesM",
   "isDesktopOnly": false

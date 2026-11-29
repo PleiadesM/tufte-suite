@@ -1,0 +1,10 @@
+{
+  "id": "tufte-progress",
+  "name": "Progress Property",
+  "version": "1.0.0",
+  "minAppVersion": "1.4.0",
+  "description": "A Progress property type: a bar you drag from 0 to 100%, with a dot at each milestone, in the Properties panel and in Bases tables.",
+  "author": "Daocheng Lin",
+  "authorUrl": "https://github.com/PleiadesM",
+  "isDesktopOnly": false
+}

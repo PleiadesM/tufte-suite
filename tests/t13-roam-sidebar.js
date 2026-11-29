@@ -529,11 +529,11 @@ module.exports = async function t13() {
     const sub = plugin.loadedSubs.find((s) => s.manifest.id === "tufte-roam-sidebar");
     ok(sub, "roam is loaded after the toggle");
     // Canonical order: the four, then roam, then Explorer Pins and Icons
-    // (the later Suite-era module, on by default).
+    // and Progress Property (the later Suite-era modules, on by default).
     deepEq(
       plugin.loadedSubs.map((s) => s.manifest.id),
-      ["tufte-backlinks", "tufte-figures", "tufte-inline", "tufte-sidenotes", "tufte-roam-sidebar", "tufte-explorer"],
-      "roam loads after the four, before explorer"
+      ["tufte-backlinks", "tufte-figures", "tufte-inline", "tufte-sidenotes", "tufte-roam-sidebar", "tufte-explorer", "tufte-progress"],
+      "roam loads after the four, before explorer and progress"
     );
     ok(env.registries.commands.has(COMMAND), "the sidebars command is registered under the module's own id");
     eq(env.registries.commands.size, commandsBefore + 1, "exactly one command added");
@@ -544,7 +544,7 @@ module.exports = async function t13() {
     deepEq(sub.features, { cap: false, click: false, stack: false }, "every panel behaviour reports off");
     eq(
       plugin.settingSections.map((s) => s.def.id).join(","),
-      "tufte-figures,tufte-roam-sidebar,tufte-explorer",
+      "tufte-figures,tufte-roam-sidebar,tufte-explorer,tufte-progress",
       "its settings section joins the figures one, in load order"
     );
 

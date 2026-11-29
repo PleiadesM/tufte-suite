@@ -178,7 +178,7 @@ module.exports = async function t11() {
     const toggles = moduleToggleRows(en.env, tab.containerEl);
     deepEq(
       toggles.map((t) => t.name),
-      ["Tufte Backlinks", "Tufte Figures", "Tufte Inline", "Tufte Sidenotes", "Roam Research Sidebar Mode", "Explorer Pins and Icons"],
+      ["Tufte Backlinks", "Tufte Figures", "Tufte Inline", "Tufte Sidenotes", "Roam Research Sidebar Mode", "Explorer Pins and Icons", "Progress Property"],
       label + ": module display names"
     );
     eq(
@@ -247,7 +247,7 @@ module.exports = async function t11() {
   const zhToggles = moduleToggleRows(zh.env, zhTab.containerEl);
   deepEq(
     zhToggles.map((t) => t.name),
-    ["Tufte Backlinks", "Tufte Figures", "Tufte Inline", "Tufte Sidenotes", "Roam Research Sidebar Mode", "Explorer Pins and Icons"],
+    ["Tufte Backlinks", "Tufte Figures", "Tufte Inline", "Tufte Sidenotes", "Roam Research Sidebar Mode", "Explorer Pins and Icons", "Progress Property"],
     "module display names stay English — they are product names"
   );
   eq(

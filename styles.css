@@ -1,7 +1,7 @@
-/* Tufte Suite 1.4.1 - GENERATED 2026-08-14 by build-tufte-suite.js.
+/* Tufte Suite 1.5.0 - GENERATED 2026-08-14 by build-tufte-suite.js.
    One suite-level block (the settings tab bar), then a concatenation of
    the standalone plugins' styles.css in load order:
-   tufte-backlinks, tufte-figures, tufte-sidenotes, tufte-roam-sidebar, tufte-explorer.
+   tufte-backlinks, tufte-figures, tufte-sidenotes, tufte-roam-sidebar, tufte-explorer, tufte-progress.
    (tufte-inline has no styles.css; its styling lives in the Tufte theme.)
    Do not hand-edit; fix the generator (suite block) or the standalone
    plugin's styles.css and regenerate. */
@@ -1559,4 +1559,312 @@ body {
 
 .tufte-explorer-import-result:empty {
   display: none;
+}
+
+/* ═══════════ tufte-progress 1.0.0 styles.css ═══════════ */
+
+/* ============================================================================
+   Progress Property — the bar a Progress property is drawn as, in the
+   Properties panel and in a Bases table cell. A hairline rule, the done part
+   as a heavier line in ink, a dot at each milestone, the figure after it; at
+   100% the line, the dots and the figure take the accent. The inks are the
+   Tufte theme's own tokens, with fallbacks so that other themes work.
+   ============================================================================ */
+
+body {
+  /* Geometry. The track is capped by its container; the figure keeps a fixed
+     width so the bars in a column line up. */
+  --tufte-progress-width: 11em;
+  /* Lower than a Properties row (1.39 x the text there), so the bar never
+     makes its row taller than its neighbours. */
+  --tufte-progress-height: 1.25em;
+  /* The text of the values above and below starts one input padding in
+     (--size-4-2) from the value column's edge. The first dot is centred on
+     the start of the track, so half a dot more puts the dot's outer edge,
+     not its centre, on that same text edge. */
+  --tufte-progress-inset-start: calc(var(--size-4-2, 8px) + var(--tufte-progress-dot-size) / 2);
+  --tufte-progress-inset-end: 0px;
+  --tufte-progress-figure-width: 3em;
+  --tufte-progress-figure-gap: 0.6em;
+
+  /* The rule, and the done part of it. */
+  --tufte-progress-rule-width: 1px;
+  --tufte-progress-rule-color: var(--tufte-rule, var(--background-modifier-border));
+  --tufte-progress-line-width: 2px;
+  --tufte-progress-line-color: var(--tufte-ink, var(--text-normal));
+  --tufte-progress-done-color: var(--tufte-accent, var(--text-accent));
+
+  /* Milestone dots: unreached ones are a faint ring on the paper, reached
+     ones are solid in the line's colour. */
+  --tufte-progress-dot-size: 0.42em;
+  --tufte-progress-dot-stroke: 1px;
+  --tufte-progress-dot-color: var(--tufte-faint, var(--text-faint));
+  --tufte-progress-paper: var(--background-primary);
+
+  /* The thumb: a ring, shown only on hover, focus and while dragging. */
+  --tufte-progress-thumb-size: 0.74em;
+  --tufte-progress-thumb-stroke: 2px;
+
+  /* The figure after the bar. */
+  --tufte-progress-figure-font: var(--font-interface, inherit);
+  --tufte-progress-figure-color: var(--tufte-ink, var(--text-normal));
+
+  /* The invisible native range input lies over the track. Its thumb is this
+     wide, and the input reaches half of it beyond each end of the drawn
+     track, so the pointer's position matches the drawn value at 0 and 100. */
+  --tufte-progress-hit-thumb: 16px;
+
+  /* Keyboard focus: a ring around the track. */
+  --tufte-progress-focus-color: var(--background-modifier-border-focus, var(--interactive-accent));
+  --tufte-progress-focus-width: 2px;
+  --tufte-progress-focus-offset: 2px;
+}
+
+/* In a Bases table cell the bar is inset like other cell values. It keeps
+   one length whatever the column's width (and shrinks in a narrow one), so
+   a bar is the same object in every table. */
+.bases-td {
+  --tufte-progress-width: 9.5em;
+  --tufte-progress-height: 1.75em;
+  --tufte-progress-inset-start: calc(12px + var(--tufte-progress-dot-size) / 2);
+  --tufte-progress-inset-end: 8px;
+  --tufte-progress-figure-width: 3em;
+  --tufte-progress-figure-gap: 0.5em;
+}
+
+.tufte-progress {
+  display: grid;
+  grid-template-columns: minmax(0, var(--tufte-progress-width)) auto;
+  /* The figure stands directly after the bar; spare width stays empty
+     at the end, it is not handed to the figure's column. */
+  justify-content: start;
+  align-items: center;
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: 100%;
+  min-block-size: var(--tufte-progress-height);
+  padding-inline-start: var(--tufte-progress-inset-start);
+  padding-inline-end: var(--tufte-progress-inset-end);
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.tufte-progress[data-done="true"] {
+  --tufte-progress-line-color: var(--tufte-progress-done-color);
+  --tufte-progress-figure-color: var(--tufte-progress-done-color);
+}
+
+.tufte-progress-track {
+  grid-column: 1;
+  grid-row: 1;
+  position: relative;
+  block-size: var(--tufte-progress-height);
+  min-inline-size: 0;
+  border-radius: 2px;
+}
+
+.tufte-progress-rule,
+.tufte-progress-fill {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: 50%;
+  pointer-events: none;
+}
+
+.tufte-progress-rule {
+  inset-inline-end: 0;
+  block-size: var(--tufte-progress-rule-width);
+  margin-block-start: calc(var(--tufte-progress-rule-width) / -2);
+  background: var(--tufte-progress-rule-color);
+}
+
+.tufte-progress-fill {
+  block-size: var(--tufte-progress-line-width);
+  margin-block-start: calc(var(--tufte-progress-line-width) / -2);
+  background: var(--tufte-progress-line-color);
+}
+
+.tufte-progress-dot,
+.tufte-progress-thumb {
+  position: absolute;
+  inset-block-start: 50%;
+  box-sizing: border-box;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.tufte-progress-dot {
+  inline-size: var(--tufte-progress-dot-size);
+  block-size: var(--tufte-progress-dot-size);
+  margin-inline-start: calc(var(--tufte-progress-dot-size) / -2);
+  margin-block-start: calc(var(--tufte-progress-dot-size) / -2);
+  border: var(--tufte-progress-dot-stroke) solid var(--tufte-progress-dot-color);
+  background: var(--tufte-progress-paper);
+}
+
+.tufte-progress-dot.is-reached {
+  border-color: var(--tufte-progress-line-color);
+  background: var(--tufte-progress-line-color);
+}
+
+.tufte-progress-thumb {
+  inline-size: var(--tufte-progress-thumb-size);
+  block-size: var(--tufte-progress-thumb-size);
+  margin-inline-start: calc(var(--tufte-progress-thumb-size) / -2);
+  margin-block-start: calc(var(--tufte-progress-thumb-size) / -2);
+  border: var(--tufte-progress-thumb-stroke) solid var(--tufte-progress-line-color);
+  background: var(--tufte-progress-paper);
+  opacity: 0;
+}
+
+/* Keyboard focus shows the thumb; the focus a mouse press leaves behind
+   does not (:focus-visible), or the ring would stay on the bar after the
+   pointer has gone. */
+.tufte-progress:hover .tufte-progress-thumb,
+.tufte-progress:has(.tufte-progress-input:focus-visible) .tufte-progress-thumb,
+.tufte-progress[data-active="true"] .tufte-progress-thumb {
+  opacity: 1;
+}
+
+/* The native range input: invisible, over the track, the only thing that
+   takes the pointer and the keyboard. Its size is stated outright: an
+   input does not stretch to its grid area on `auto`, and app.css sizes
+   every `input[type=range]` itself (a 100 x 4 px slider, at 0,1,1), so
+   the selector carries the element and the attribute to outrank it. The
+   input is the track's width plus one thumb, pulled half a thumb outward
+   at each end. */
+.tufte-progress input.tufte-progress-input[type="range"] {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: start;
+  align-self: center;
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  inline-size: calc(100% + var(--tufte-progress-hit-thumb));
+  block-size: var(--tufte-progress-height);
+  min-inline-size: 0;
+  max-inline-size: none;
+  margin: 0;
+  margin-inline: calc(var(--tufte-progress-hit-thumb) / -2);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  opacity: 0;
+  cursor: ew-resize;
+  -webkit-appearance: none;
+  appearance: none;
+  /* A horizontal stroke is the slider's; a vertical one still scrolls the
+     note or the table the bar sits in. */
+  touch-action: pan-y;
+}
+
+.tufte-progress input.tufte-progress-input[type="range"]::-webkit-slider-runnable-track {
+  block-size: 100%;
+  background: transparent;
+  border: 0;
+}
+
+/* The native thumb is what maps a pointer position to a value: the value
+   runs over the input's width less one thumb. app.css gives every range
+   thumb its own size, and a larger one while it is pressed (at 0,2,1), so
+   the size is pinned here in every state; otherwise the drawn bar and the
+   pointer drift apart toward the ends. */
+.tufte-progress input.tufte-progress-input[type="range"]::-webkit-slider-thumb,
+.tufte-progress input.tufte-progress-input[type="range"]::-webkit-slider-thumb:hover,
+.tufte-progress input.tufte-progress-input[type="range"]::-webkit-slider-thumb:active {
+  -webkit-appearance: none;
+  appearance: none;
+  position: static;
+  inline-size: var(--tufte-progress-hit-thumb);
+  block-size: 100%;
+  margin: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  opacity: 1;
+  transition: none;
+  cursor: ew-resize;
+}
+
+.tufte-progress input.tufte-progress-input[type="range"]::-moz-range-thumb {
+  inline-size: var(--tufte-progress-hit-thumb);
+  block-size: 100%;
+  background: transparent;
+  border: 0;
+}
+
+.tufte-progress-input:focus,
+.tufte-progress-input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.tufte-progress:has(.tufte-progress-input:focus-visible) .tufte-progress-track {
+  outline: var(--tufte-progress-focus-width) solid var(--tufte-progress-focus-color);
+  outline-offset: var(--tufte-progress-focus-offset);
+}
+
+.tufte-progress-figure {
+  grid-column: 2;
+  grid-row: 1;
+  min-inline-size: var(--tufte-progress-figure-width);
+  padding-inline-start: var(--tufte-progress-figure-gap);
+  box-sizing: border-box;
+  text-align: end;
+  white-space: nowrap;
+  /* Its own leading: on the row's inherited leading (1.65 in a Properties
+     panel) the figure alone would make the row taller than its neighbours. */
+  line-height: 1.2;
+  font-family: var(--tufte-progress-figure-font);
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--tufte-progress-figure-color);
+}
+
+/* Read-only: the bar where Bases only shows a value (cards, list rows,
+   kanban cards). No slider and no thumb; it sits in the line like a word,
+   and a press on it goes to the card or the row. */
+.tufte-progress.is-readonly {
+  --tufte-progress-width: 7em;
+  --tufte-progress-height: 1em;
+  --tufte-progress-inset-start: calc(var(--tufte-progress-dot-size) / 2);
+  --tufte-progress-inset-end: 0px;
+  display: inline-grid;
+  vertical-align: middle;
+  inline-size: auto;
+  min-block-size: 0;
+  pointer-events: none;
+  text-align: start;
+}
+
+.tufte-progress.is-readonly .tufte-progress-track {
+  inline-size: var(--tufte-progress-width);
+  max-inline-size: 100%;
+}
+
+/* In a list row the figure takes only the room its digits need. */
+.bases-list-property .tufte-progress.is-readonly {
+  --tufte-progress-width: 6em;
+  --tufte-progress-figure-width: 0px;
+  --tufte-progress-figure-gap: 0.45em;
+}
+
+/* Touch: there is no pointer to wait for, so the thumb is always drawn,
+   and the invisible native thumb under the finger is a full touch target
+   (WebKit on iOS moves a slider only by its thumb). */
+@media (hover: none) {
+  body {
+    --tufte-progress-hit-thumb: 44px;
+  }
+  .tufte-progress-thumb {
+    opacity: 1;
+  }
+}
+
+@media print {
+  .tufte-progress-thumb,
+  .tufte-progress-input {
+    display: none;
+  }
 }

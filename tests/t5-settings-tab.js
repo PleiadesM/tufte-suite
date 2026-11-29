@@ -2,7 +2,8 @@
 
 // The suite's single settings tab must offer the module toggles — the four
 // former standalone plugins, on by default, then Roam Research Sidebar Mode,
-// off by default, then Explorer Pins and Icons, on by default — and must
+// off by default, then Explorer Pins and Icons and Progress Property, on by
+// default — and must
 // render the figures section exactly as the standalone FigureSettingTab does.
 
 const { loadSuite, loadOriginal, assert } = require("./harness");
@@ -14,7 +15,8 @@ const MODULE_NAMES = [
   "Tufte Inline",
   "Tufte Sidenotes",
   "Roam Research Sidebar Mode",
-  "Explorer Pins and Icons"
+  "Explorer Pins and Icons",
+  "Progress Property"
 ];
 // The one module that ships switched off (it changes how the workspace behaves).
 const OFF_BY_DEFAULT = ["Roam Research Sidebar Mode"];
@@ -40,12 +42,12 @@ function describe(env, container) {
 }
 
 // Each captured sub-plugin section is one bare <div> right after its
-// heading; today two are on by default: figures, then explorer.
+// heading; today three are on by default: figures, explorer, progress.
 function figuresSection(containerEl) {
   const bare = Array.from(containerEl.children).filter(
     (c) => c.tagName === "DIV" && c.className === ""
   );
-  eq(bare.length, 2, "exactly two bare <div> section wrappers (figures, then explorer)");
+  eq(bare.length, 3, "exactly three bare <div> section wrappers (figures, explorer, progress)");
   const heading = bare[0].previousElementSibling;
   eq(
     heading && heading.querySelector(".setting-item-name").textContent,

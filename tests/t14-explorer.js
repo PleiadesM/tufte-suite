@@ -438,17 +438,19 @@ function persisted(env) {
 module.exports = async function t14() {
   let cases = 0;
 
-  // ---- A1: in the Suite it is on by default and loads last ---------------
+  // ---- A1: in the Suite it is on by default and loads after the older ---
+  // modules (Progress Property, the seventh, follows it)
   {
     const { env, plugin } = await loadSuite();
     eq(plugin.isModuleEnabled("explorer"), true, "explorer is on by default");
     const ids = plugin.loadedSubs.map((s) => s.manifest.id);
-    eq(ids[ids.length - 1], "tufte-explorer", "explorer loads last");
+    eq(ids[ids.length - 2], "tufte-explorer", "explorer loads second to last");
+    eq(ids[ids.length - 1], "tufte-progress", "…before only Progress Property");
     ok(env.registries.commands.has("tufte-explorer:toggle-pin"), "the pin command is registered");
     ok(env.registries.commands.has("tufte-explorer:set-icon"), "the icon command is registered");
     eq(
       plugin.settingSections.map((s) => s.def.id).join(","),
-      "tufte-figures,tufte-explorer",
+      "tufte-figures,tufte-explorer,tufte-progress",
       "its settings section follows the figures one"
     );
     eq(env.adapter.__has(DATA), false, "nothing is written into a standalone folder");

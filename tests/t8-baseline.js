@@ -21,12 +21,13 @@ const EXPECTED_PATCHES = {
   "tufte-inline": [],
   "tufte-sidenotes": [],
   "tufte-roam-sidebar": [],
-  "tufte-explorer": []
+  "tufte-explorer": [],
+  "tufte-progress": []
 };
 
 function checkEmbedding() {
   const suite = fs.readFileSync(load.PLUGIN_PATHS.suite, "utf8");
-  for (const key of ["backlinks", "figures", "inline", "sidenotes", "roam", "explorer"]) {
+  for (const key of ["backlinks", "figures", "inline", "sidenotes", "roam", "explorer", "progress"]) {
     const id = load.MANIFESTS[key].id;
     const begin = suite.indexOf("/*<<<TUFTE-SUITE:BEGIN " + id + "/main.js");
     ok(begin >= 0, id + ": BEGIN marker present in the suite");
@@ -56,7 +57,12 @@ const EXPECT = {
   roam: { processors: 0, extensions: 0, commands: 1, domListeners: 0, wsEvents: 0 },
   // file-menu, files-menu, layout-change, css-change; its two vault
   // subscriptions are not counted by the plain env (t14 has the rest).
-  explorer: { processors: 0, extensions: 0, commands: 2, domListeners: 0, wsEvents: 4 }
+  explorer: { processors: 0, extensions: 0, commands: 2, domListeners: 0, wsEvents: 4 },
+  // A property type in the app's registry; no command, no event (t15 has
+  // the rest).
+  // One workspace subscription: with no Bases view open, the progress module
+  // looks again on every layout change until it has found one.
+  progress: { processors: 0, extensions: 0, commands: 0, domListeners: 0, wsEvents: 1 }
 };
 
 module.exports = async function t8() {

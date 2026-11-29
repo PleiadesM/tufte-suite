@@ -629,6 +629,49 @@ function makeEnv(opts = {}) {
       generateMarkdownLink: (f, from) => "![[" + (f.basename || f.path) + "]]"
     },
     dragManager: { draggable: null },
+    // Obsidian's property-type registry (app.metadataTypeManager, 1.15.1),
+    // reduced to what the progress module touches: the type widgets as a
+    // plain object keyed by type id (two built-ins here), the per-property
+    // assignments the app saves to types.json, and trigger(), recorded.
+    metadataTypeManager: {
+      registeredTypeWidgets: {
+        text: {
+          type: "text",
+          name: () => "Text",
+          icon: "lucide-text",
+          validate: (v) => typeof v === "string",
+          render: (el) => ({ containerEl: el, type: "text", focus() {}, setValue() {} })
+        },
+        number: {
+          type: "number",
+          name: () => "Number",
+          icon: "lucide-binary",
+          validate: (v) => typeof v === "number" && isFinite(v),
+          render: (el) => ({ containerEl: el, type: "number", focus() {}, setValue() {} })
+        }
+      },
+      assignedWidgets: {},
+      triggers: [],
+      handlers: [],
+      getAssignedWidget(name) {
+        const key = String(name).toLowerCase();
+        return Object.prototype.hasOwnProperty.call(this.assignedWidgets, key)
+          ? this.assignedWidgets[key].widget
+          : null;
+      },
+      on(name, fn) {
+        const ref = { e: this, name, fn, off: () => this.offref(ref) };
+        this.handlers.push(ref);
+        return ref;
+      },
+      offref(ref) {
+        this.handlers = this.handlers.filter((h) => h !== ref);
+      },
+      trigger(name, ...args) {
+        this.triggers.push([name].concat(args));
+        for (const h of this.handlers.slice()) if (h.name === name) h.fn(...args);
+      }
+    },
     plugins: { enabledPlugins: new Set(), plugins: {} },
     setting: {},
     commands: registries.commands,

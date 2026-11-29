@@ -29,7 +29,7 @@ module.exports = async function t6() {
     "baseline processor order"
   );
   eq(r.commands.size, 13, "baseline command count");
-  eq(plugin.settingSections.length, 2, "baseline settings sections (figures, explorer)");
+  eq(plugin.settingSections.length, 3, "baseline settings sections (figures, explorer, progress)");
 
   // ---- off ----
   await plugin.setModuleEnabled("figures", false);
@@ -41,11 +41,11 @@ module.exports = async function t6() {
     eq(r.commands.has(id), false, "figures off: command " + id + " must be gone");
   }
   eq(r.commands.size, 8, "figures off: eight commands remain");
-  eq(plugin.settingSections.length, 1, "figures off: only the explorer settings section remains");
+  eq(plugin.settingSections.length, 2, "figures off: only the explorer and progress settings sections remain");
   eq(r.editorExtensions.length, 1, "figures off: inline's editor extension survives");
   deepEq(
     plugin.loadedSubs.map((s) => s.manifest.id),
-    ["tufte-backlinks", "tufte-inline", "tufte-sidenotes", "tufte-explorer"],
+    ["tufte-backlinks", "tufte-inline", "tufte-sidenotes", "tufte-explorer", "tufte-progress"],
     "figures off: loadedSubs"
   );
 
@@ -66,12 +66,12 @@ module.exports = async function t6() {
   for (const id of FIG_COMMANDS) {
     ok(r.commands.has(id), "figures on: command " + id + " is back");
   }
-  eq(plugin.settingSections.length, 2, "figures on: settings section restored");
+  eq(plugin.settingSections.length, 3, "figures on: settings section restored");
   eq(r.settingTabs.length, 1, "figures on: still exactly one setting tab");
   eq(r.editorExtensions.length, 1, "figures on: one editor extension");
   deepEq(
     plugin.loadedSubs.map((s) => s.manifest.id),
-    ["tufte-backlinks", "tufte-figures", "tufte-inline", "tufte-sidenotes", "tufte-explorer"],
+    ["tufte-backlinks", "tufte-figures", "tufte-inline", "tufte-sidenotes", "tufte-explorer", "tufte-progress"],
     "figures on: loadedSubs back in canonical order"
   );
 
@@ -82,8 +82,8 @@ module.exports = async function t6() {
   eq(r.domListeners.length, 6, "dom listener count is back to the baseline six");
   deepEq(
     r.workspaceEvents.map((e) => e.name).length,
-    14,
-    "workspace subscription count is back to the baseline fourteen"
+    15,
+    "workspace subscription count is back to the baseline fifteen"
   );
 
   return "off/on cycle clean";

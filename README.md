@@ -2,11 +2,11 @@
 
 ![Obsidian Plugin](https://img.shields.io/badge/Obsidian-Plugin-7B2FBF) ![license MIT](https://img.shields.io/badge/license-MIT-4C9A2A) ![Dark & Light Supported](https://img.shields.io/badge/Dark_%26_Light-Supported-C9A227) ![Mobile Supported](https://img.shields.io/badge/Mobile-Supported-1E88C7)
 
-The companion plugin for the [**Tufte for Obsidian**](https://github.com/PleiadesM/TufteObsidian) theme — sidenotes, figures, inline typography, rendered backlinks, a two-panel workspace, and pins and icons for the file explorer in a single install, each switchable on its own.
+The companion plugin for the [**Tufte for Obsidian**](https://github.com/PleiadesM/TufteObsidian) theme — sidenotes, figures, inline typography, rendered backlinks, a two-panel workspace, pins and icons for the file explorer, and a progress bar for properties in a single install, each switchable on its own.
 
-This replaces the four separate plugins (Tufte Sidenotes, Tufte Figures, Tufte Inline, Tufte Backlinks). Their code lives on here as four of the Suite's six modules; the standalone repositories are archived and no longer updated. The other two modules, Roam Research Sidebar Mode and Explorer Pins and Icons, were written for the Suite and were never released as separate plugins.
+This replaces the four separate plugins (Tufte Sidenotes, Tufte Figures, Tufte Inline, Tufte Backlinks). Their code lives on here as four of the Suite's seven modules; the standalone repositories are archived and no longer updated. The other three modules, Roam Research Sidebar Mode, Explorer Pins and Icons, and Progress Property, were written for the Suite and were never released as separate plugins.
 
-## The six modules
+## The seven modules
 
 | Module | What it does |
 |---|---|
@@ -16,10 +16,11 @@ This replaces the four separate plugins (Tufte Sidenotes, Tufte Figures, Tufte I
 | **Tufte Backlinks** | Renders Linked and Unlinked mention snippets as formatted Markdown — headings at body size, the backlink reference itself bold, underlined, accent red. Search is left untouched. |
 | **Roam Research Sidebar Mode** | *Off by default.* A layout after Roam Research: the main area holds at most a main panel and one sidebar panel, at 6 : 4 by default; any further split opens as a tab in the sidebar panel, and Cmd/Ctrl + Shift + Click opens a note there. Stacked tabs become flat bars from top to bottom, and the sidebar panel stacks itself once it holds two tabs; a click on the open page's own bar folds it. A button at the end of the main panel's tab strip (and a command) hides and shows the sidebar panel, and one command hides both of Obsidian's sidebars. On phones, which have no splits, only that last command applies. |
 | **Explorer Pins and Icons** | Right-click a file or folder in the file explorer to pin it to the top of its folder or to give it an icon and a color. Pinned rows sort first within their folder, are set one size larger, and are followed by a gap. Icons come from Obsidian's built-in icon set or an emoji; colors are seven named inks or a custom color. Two commands pin or unpin the current file and set its icon, and a button in the module's settings imports the pins and icons of the File Explorer++ and Iconize plugins. |
+| **Progress Property** | Adds a property type, Progress. A property given that type holds a number from 0 to 100 and is drawn as a bar: a hairline rule, a heavier line for the part done, a dot at each milestone (every 25% by default, or every 20% or 10%), and the percentage after it; at 100% the line, the dots and the figure take the accent color. In a note's Properties panel and in a Bases table the bar is set by dragging it or with the arrow keys, and a drag catches on a milestone when it comes close (this can be turned off); Bases cards, list and kanban views show the same bar read-only. The note stores only the number, which is what Obsidian shows when the module is off. |
 
-Every module can be turned off individually in **Settings → Tufte Suite**, so installing the Suite never forces a feature on you. Roam Research Sidebar Mode starts off and must be turned on there; the other five start on. Tufte Figures' own settings (drop interception, label prefix, quilt output folder) live in that same tab, as do the sidebar panel's width and the explorer import.
+Every module can be turned off individually in **Settings → Tufte Suite**, so installing the Suite never forces a feature on you. Roam Research Sidebar Mode starts off and must be turned on there; the other six start on. Tufte Figures' own settings (drop interception, label prefix, quilt output folder) live in that same tab, as do the sidebar panel's width, the explorer import, and the progress bar's milestones and snapping.
 
-The plugin renders the structure; the [Tufte theme](https://github.com/PleiadesM/TufteObsidian) supplies the typography. Tufte Sidenotes and Tufte Figures stay dormant unless the Tufte theme is active; the other four modules do not check the theme.
+The plugin renders the structure; the [Tufte theme](https://github.com/PleiadesM/TufteObsidian) supplies the typography. Tufte Sidenotes and Tufte Figures stay dormant unless the Tufte theme is active; the other five modules do not check the theme.
 
 ## Install
 
@@ -52,7 +53,7 @@ Until the three steps are done, the module hides the other plugin's icon or pin 
 
 ## How this plugin is built
 
-`main.js` is **generated**, and the six modules are kept as real, separate sources under [`src/modules/`](src/modules). The build embeds each module's `main.js` byte-for-byte inside a CommonJS factory wrapper, then appends the Suite runtime that loads them as sub-plugins:
+`main.js` is **generated**, and the seven modules are kept as real, separate sources under [`src/modules/`](src/modules). The build embeds each module's `main.js` byte-for-byte inside a CommonJS factory wrapper, then appends the Suite runtime that loads them as sub-plugins:
 
 ```bash
 node build-tufte-suite.js
@@ -60,11 +61,11 @@ node build-tufte-suite.js
 
 Do not hand-edit `main.js` — edit the module under `src/modules/<id>/` and rebuild. The build refuses to run if the embedded bytes would not match their source, so the bundle can never silently drift from the modules it claims to contain. There is exactly one deliberate deviation from verbatim embedding: Tufte Figures' quilt-store path, rewritten to live under the Suite's own folder. `styles.css` is the modules' stylesheets concatenated in load order (Tufte Inline has none — its styling belongs to the theme).
 
-Module load order — backlinks, figures, inline, sidenotes — is load-bearing rather than cosmetic: sidenotes and figures both register capture-phase document handlers and both claim `marginnote` callouts, and this order reproduces the behavior the four standalone plugins had. The two Suite-era modules load last, Roam Research Sidebar Mode and then Explorer Pins and Icons; neither registers a post-processor, so neither changes the order of anything above it.
+Module load order — backlinks, figures, inline, sidenotes — is load-bearing rather than cosmetic: sidenotes and figures both register capture-phase document handlers and both claim `marginnote` callouts, and this order reproduces the behavior the four standalone plugins had. The three Suite-era modules load last, Roam Research Sidebar Mode, then Explorer Pins and Icons, then Progress Property; none registers a post-processor, so none changes the order of anything above it.
 
 ### Tests
 
-An equivalence harness runs each of the four original modules twice — once standalone, once through the Suite — in two isolated fake-Obsidian environments built on jsdom, and requires the rendered DOM to come out byte-identical. The two Suite-era modules have no standalone version to match, so their tests run them against models of the Obsidian internals they wrap:
+An equivalence harness runs each of the four original modules twice — once standalone, once through the Suite — in two isolated fake-Obsidian environments built on jsdom, and requires the rendered DOM to come out byte-identical. The three Suite-era modules have no standalone version to match, so their tests run them against models of the Obsidian internals they wrap:
 
 ```bash
 cd tests
@@ -72,7 +73,7 @@ npm install
 node run-all.js
 ```
 
-Fourteen groups cover rendered output, command identity, registration and event ordering, settings import and persistence, the settings tab, module toggles, the unload cascade, typefaces, localization, and the two Suite-era modules. See [`tests/README.md`](tests/README.md) for what the harness stubs and what it deliberately cannot reach (CodeMirror Live Preview decorations, canvas quilt generation, and real drag-and-drop need a human in Obsidian).
+Fifteen groups cover rendered output, command identity, registration and event ordering, settings import and persistence, the settings tab, module toggles, the unload cascade, typefaces, localization, and the three Suite-era modules. See [`tests/README.md`](tests/README.md) for what the harness stubs and what it deliberately cannot reach (CodeMirror Live Preview decorations, canvas quilt generation, and real drag-and-drop need a human in Obsidian).
 
 ## Credits
 
@@ -84,6 +85,14 @@ Built alongside the [Tufte for Obsidian](https://github.com/PleiadesM/TufteObsid
 
 ## Changelog
 
+- **1.5.0** (2026-11-28)
+  - Add Progress Property, on by default
+  - Set a property's type to Progress for a bar
+  - Drag the bar, or use the arrow keys
+  - A dot at each milestone; red at 100%
+  - In the Properties panel and in Bases tables
+  - Read-only in Bases cards, lists and boards
+  - Pair with theme Tufte 1.24.0
 - **1.4.1** (2026-11-28)
   - No double icons or pins beside File Explorer++ and Iconize
   - The import says which of the two is still on

@@ -8,6 +8,7 @@ The single source of truth for every user-visible string is the
 - `strings-inline.json` — the Tufte Inline commands
 - `strings-roam.json` — Roam Research Sidebar Mode (its command and settings)
 - `strings-explorer.json` — Explorer Pins and Icons (its menu items, commands, icon picker and settings)
+- `strings-progress.json` — Progress Property (its property type name and settings)
 - `strings-suite.json` — the Suite settings tab, Typefaces section and companion-script catalog
 
 Each entry maps the **exact English literal** (the key — English is never
