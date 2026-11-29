@@ -609,6 +609,95 @@ module.exports = async function t13() {
     cases += 1;
   }
 
+  // ---- B1b: a cold start — the module loads before the layout exists ------
+  // As in Obsidian 1.15.1: plugins load while workspace.rootSplit is still
+  // null (it is built by setLayout() afterwards), and onLayoutReady holds
+  // its callbacks until then. The sidebar panel already holds two tabs, as
+  // restored from workspace.json, so a mode that came on would stack it.
+  const coldStart = (c) => {
+    const { M, ws } = c;
+    const sb = M.Tabs.createFrom(ws, new M.Leaf(ws, "s1"));
+    sb.insertChild(1, new M.Leaf(ws, "s2"));
+    ws.rootSplit.insertChild(1, sb);
+    c.before = originals(c);
+    const root = ws.rootSplit;
+    const waiting = [];
+    ws.rootSplit = null;
+    ws.layoutReady = false;
+    ws.onLayoutReady = (cb) => {
+      if (ws.layoutReady) cb();
+      else waiting.push(cb);
+    };
+    c.layoutReady = () => {
+      ws.rootSplit = root;
+      ws.layoutReady = true;
+      for (const cb of waiting.splice(0)) cb();
+    };
+  };
+  {
+    const ctx = await loadRoam(coldStart);
+    const { plugin, ws, env } = ctx;
+    deepEq(plugin.features, { cap: false, click: false, stack: false }, "cold start: nothing is decided before the layout");
+    ok(env.registries.commands.has(COMMAND), "cold start: the sidebars command is there from the start");
+    ok(!env.registries.commands.has(PANEL_COMMAND), "cold start: the panel command waits for the layout");
+    eq(env.registries.domListeners.length, 0, "cold start: no DOM listener before the layout");
+    ok(!env.document.body.classList.contains(MODE_CLASS), "cold start: no mode class before the layout");
+
+    ctx.layoutReady();
+    await env.settle();
+    deepEq(plugin.features, { cap: true, click: true, stack: true }, "cold start: every behaviour is on once the layout is ready");
+    const during = originals(ctx);
+    for (const name of Object.keys(ctx.before)) {
+      ok(during[name] !== ctx.before[name], "cold start: " + name + " is wrapped once the layout is ready");
+    }
+    ok(env.registries.commands.has(PANEL_COMMAND), "cold start: the panel command is registered");
+    ok(env.registries.domListeners.length > 0, "cold start: the click listeners are in");
+    ok(env.registries.workspaceEvents.length > 0, "cold start: the workspace events are subscribed");
+    ok(env.document.body.classList.contains(MODE_CLASS), "cold start: the mode class is on the body");
+    eq(groupsOf(ctx)[1].isStacked, true, "cold start: the two-tab sidebar panel is auto-stacked");
+    ws.getLeaf("split");
+    await env.settle();
+    deepEq(shape(ctx), ["tabs:1", "tabs:3"], "cold start: a later split is capped into the sidebar panel");
+
+    plugin.unload();
+    await env.settle();
+    const after = originals(ctx);
+    for (const name of Object.keys(ctx.before)) {
+      ok(after[name] === ctx.before[name], "cold start: " + name + " is the original again after unload");
+    }
+    ok(!env.document.body.classList.contains(MODE_CLASS), "cold start: the mode class is removed on unload");
+    eq(groupsOf(ctx)[1].isStacked, false, "cold start: the module's own stack is undone on unload");
+    eq(env.registries.commands.size, 0, "cold start: commands cleared on unload");
+    eq(env.registries.domListeners.length, 0, "cold start: DOM listeners cleared on unload");
+    eq(env.registries.workspaceEvents.length, 0, "cold start: workspace subscriptions cleared on unload");
+    cases += 1;
+  }
+  // …and switched off again before the layout was ever ready.
+  {
+    const ctx = await loadRoam(coldStart);
+    const { plugin, ws, env } = ctx;
+    const logged = await hushed(async () => {
+      plugin.unload();
+      await env.settle();
+      ctx.layoutReady(); // the held callback still fires, after the unload
+      await env.settle();
+    });
+    eq(logged.length, 0, "early unload: nothing is logged");
+    deepEq(plugin.features, { cap: false, click: false, stack: false }, "early unload: nothing is installed later");
+    const now = originals(ctx);
+    for (const name of Object.keys(ctx.before)) {
+      ok(now[name] === ctx.before[name], "early unload: " + name + " is never wrapped");
+    }
+    ok(!Object.prototype.hasOwnProperty.call(ws, "splitLeaf"), "early unload: nothing left on the workspace instance");
+    eq(ws.resizes, 0, "early unload: no corner work for hooks that were never installed");
+    ok(!env.document.body.classList.contains(MODE_CLASS), "early unload: no mode class");
+    eq(groupsOf(ctx)[1].isStacked, false, "early unload: the layout is left as it was");
+    eq(env.registries.commands.size, 0, "early unload: no command remains");
+    eq(env.registries.domListeners.length, 0, "early unload: no DOM listener remains");
+    eq(env.registries.workspaceEvents.length, 0, "early unload: no workspace subscription remains");
+    cases += 1;
+  }
+
   // ---- B2: the two-panel cap and the 6 : 4 ratio --------------------------
   {
     const ctx = await loadRoam();

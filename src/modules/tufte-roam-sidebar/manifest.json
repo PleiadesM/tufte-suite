@@ -1,7 +1,7 @@
 {
   "id": "tufte-roam-sidebar",
   "name": "Roam Research Sidebar Mode",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "minAppVersion": "1.4.0",
   "description": "A two-panel main area in the manner of Roam Research: a main panel and a sidebar panel at 6:4, Cmd/Ctrl + Shift + Click to open a note in the sidebar panel, stacked tabs as flat bars from top to bottom, and one command to hide both of Obsidian's sidebars.",
   "author": "Daocheng Lin",

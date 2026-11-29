@@ -1,12 +1,12 @@
 /* ============================================================================
- * Tufte Suite 1.5.0 - the Tufte plugins bundled as one plugin.
+ * Tufte Suite 1.5.1 - the Tufte plugins bundled as one plugin.
  *
  * GENERATED FILE - built 2026-08-14 by build-tufte-suite.js from:
  *   tufte-backlinks 1.0.1     (embedded verbatim)
  *   tufte-figures 1.9.0       (embedded with ONE patch: quilt store path -> plugins/tufte-suite/quilts)
  *   tufte-inline 1.4.0        (embedded verbatim)
  *   tufte-sidenotes 1.9.1     (embedded verbatim)
- *   tufte-roam-sidebar 1.0.0  (embedded verbatim)
+ *   tufte-roam-sidebar 1.0.1  (embedded verbatim)
  *   tufte-explorer 1.0.1      (embedded verbatim)
  *   tufte-progress 1.0.0      (embedded verbatim)
  *
@@ -5641,11 +5641,11 @@ defineSubmodule({
   key: "roam",
   id: "tufte-roam-sidebar",
   name: "Roam Research Sidebar Mode",
-  version: "1.0.0",
+  version: "1.0.1",
   blurb: "A two-panel layout after Roam Research: a main panel and a sidebar panel, flat stacked tabs, and one command to hide both sidebars. Off by default.",
   defaultEnabled: false
 }, function (module, exports, require) {
-/*<<<TUFTE-SUITE:BEGIN tufte-roam-sidebar/main.js v1.0.0>>>*/
+/*<<<TUFTE-SUITE:BEGIN tufte-roam-sidebar/main.js v1.0.1>>>*/
 const obsidian = require("obsidian");
 const { Plugin, PluginSettingTab, Setting } = obsidian;
 
@@ -5854,6 +5854,18 @@ module.exports = class TufteRoamSidebarPlugin extends Plugin {
     });
     this.addSettingTab(new RoamSidebarSettingTab(this.app, this));
 
+    // Everything else needs the workspace layout, and on a cold start there
+    // is none yet: Obsidian loads plugins first and only then builds the
+    // root split from workspace.json (rootSplit is null until setLayout).
+    // So the panels wait for the layout; when it is already there (the
+    // module switched on later, or reloaded), onLayoutReady runs at once.
+    this.app.workspace.onLayoutReady(() => this.startPanels());
+  }
+
+  // The layout-dependent half of loading: the hooks, the panel command, the
+  // listeners, and a first pass over the layout as it now stands.
+  startPanels() {
+    if (!this.undos) return; // unloaded before the layout was ready
     if (!this.panelsSupported()) return;
     this.installHooks();
     this.addCommand({
@@ -5901,15 +5913,12 @@ module.exports = class TufteRoamSidebarPlugin extends Plugin {
     this.lastActive = ws.activeLeaf || null;
     this.registerEvent(ws.on("active-leaf-change", (leaf) => this.onActiveLeaf(leaf)));
     this.registerEvent(ws.on("layout-change", () => this.scheduleEnforce()));
-    ws.onLayoutReady(() => {
-      if (!this.undos) return; // unloaded before the layout was ready
-      if (this.features.stack) {
-        this.flatActive = true;
-        document.body.classList.add(MODE_CLASS);
-      }
-      this.enforce();
-      this.refreshStacks();
-    });
+    if (this.features.stack) {
+      this.flatActive = true;
+      document.body.classList.add(MODE_CLASS);
+    }
+    this.enforce();
+    this.refreshStacks();
   }
 
   onunload() {
@@ -5952,6 +5961,8 @@ module.exports = class TufteRoamSidebarPlugin extends Plugin {
       console.error("Roam Research Sidebar Mode: could not restore the sidebar panel", e);
     }
 
+    // Empty when the module goes before the layout was ready (or on a
+    // phone): nothing was wrapped, so there is nothing to put back.
     const undos = this.undos || [];
     this.undos = null;
     for (let i = undos.length - 1; i >= 0; i--) {
@@ -5963,7 +5974,9 @@ module.exports = class TufteRoamSidebarPlugin extends Plugin {
     }
 
     try {
-      const ws = this.app.workspace;
+      // Nothing unwrapped, nothing to re-place (and before the layout is
+      // ready Obsidian has no corners to work out).
+      const ws = undos.length ? this.app.workspace : null;
       if (ws && typeof ws.updateFrameless === "function") ws.updateFrameless();
       if (ws && typeof ws.requestResize === "function") ws.requestResize();
     } catch (e) {

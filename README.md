@@ -85,6 +85,8 @@ Built alongside the [Tufte for Obsidian](https://github.com/PleiadesM/TufteObsid
 
 ## Changelog
 
+- **1.5.1** (2026-11-29)
+  - Roam Research Sidebar Mode now comes on when Obsidian starts, where before it stayed off after a restart
 - **1.5.0** (2026-11-28)
   - Add Progress Property, on by default
   - Set a property's type to Progress for a bar
