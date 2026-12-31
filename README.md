@@ -85,6 +85,9 @@ Built alongside the [Tufte for Obsidian](https://github.com/PleiadesM/TufteObsid
 
 ## Changelog
 
+- **1.5.2** (2026-12-30)
+  - Notes with a progress bar no longer keep other notes from opening
+  - Rows no longer vanish from Bases tables with a progress bar
 - **1.5.1** (2026-11-29)
   - Roam Research Sidebar Mode now comes on when Obsidian starts, where before it stayed off after a restart
 - **1.5.0** (2026-11-28)

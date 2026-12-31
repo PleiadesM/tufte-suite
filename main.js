@@ -1,5 +1,5 @@
 /* ============================================================================
- * Tufte Suite 1.5.1 - the Tufte plugins bundled as one plugin.
+ * Tufte Suite 1.5.2 - the Tufte plugins bundled as one plugin.
  *
  * GENERATED FILE - built 2026-08-14 by build-tufte-suite.js from:
  *   tufte-backlinks 1.0.1     (embedded verbatim)
@@ -8,7 +8,7 @@
  *   tufte-sidenotes 1.9.1     (embedded verbatim)
  *   tufte-roam-sidebar 1.0.1  (embedded verbatim)
  *   tufte-explorer 1.0.1      (embedded verbatim)
- *   tufte-progress 1.0.0      (embedded verbatim)
+ *   tufte-progress 1.0.1      (embedded verbatim)
  *
  * Module load order mirrors the vault's community-plugins.json order:
  *   backlinks -> figures -> inline -> sidenotes
@@ -8170,10 +8170,10 @@ defineSubmodule({
   key: "progress",
   id: "tufte-progress",
   name: "Progress Property",
-  version: "1.0.0",
+  version: "1.0.1",
   blurb: "A Progress property type: a bar you drag from 0 to 100%, with a dot at each milestone, in the Properties panel and in Bases tables."
 }, function (module, exports, require) {
-/*<<<TUFTE-SUITE:BEGIN tufte-progress/main.js v1.0.0>>>*/
+/*<<<TUFTE-SUITE:BEGIN tufte-progress/main.js v1.0.1>>>*/
 const obsidian = require("obsidian");
 const { Plugin, PluginSettingTab, Setting } = obsidian;
 
@@ -8678,6 +8678,14 @@ class ProgressWidget {
   focus() {
     if (!this.dead) this.inputEl.focus();
   }
+
+  // Obsidian 1.16 calls this on every property widget, without checking
+  // that it is there: on each row of the Properties panel before the tab
+  // moves to another file, and on a Bases cell before its row takes
+  // another note. Missing, it threw, and the tab stayed on the old note. It
+  // asks a widget to close its popover; the bar has none. A value not yet
+  // written is seen to by the blur that follows, or dropped with the row.
+  finishPopoverEdit() {}
 
   setValue(value) {
     if (this.dead) return;

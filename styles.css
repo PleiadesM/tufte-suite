@@ -1,4 +1,4 @@
-/* Tufte Suite 1.5.1 - GENERATED 2026-08-14 by build-tufte-suite.js.
+/* Tufte Suite 1.5.2 - GENERATED 2026-08-14 by build-tufte-suite.js.
    One suite-level block (the settings tab bar), then a concatenation of
    the standalone plugins' styles.css in load order:
    tufte-backlinks, tufte-figures, tufte-sidenotes, tufte-roam-sidebar, tufte-explorer, tufte-progress.
@@ -1561,7 +1561,7 @@ body {
   display: none;
 }
 
-/* ═══════════ tufte-progress 1.0.0 styles.css ═══════════ */
+/* ═══════════ tufte-progress 1.0.1 styles.css ═══════════ */
 
 /* ============================================================================
    Progress Property — the bar a Progress property is drawn as, in the

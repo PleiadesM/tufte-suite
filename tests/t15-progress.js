@@ -765,6 +765,32 @@ module.exports = async function t15() {
     cases++;
   }
 
+  // ---- D12: Obsidian 1.16 asks every widget to finish its popover ---------
+  // The app's own loop (finishPendingEdits, run before a tab changes file)
+  // calls the method unguarded; a throw there keeps the tab on the old note.
+  // The bar has no popover: nothing is written and it goes on working.
+  {
+    const { env, plugin } = await loadProgress();
+    const m = mount(env, 40);
+    const p = parts(m.el);
+    const row = { rendered: m.widget };
+    for (const e of [row]) e.rendered.finishPopoverEdit();
+    deepEq(m.changes, [], "finishPopoverEdit(): writes nothing");
+    eq(p.figure.textContent, "40%", "…and leaves the bar as it was");
+    slide(env, p.input, 55);
+    fire(env, p.input, "change");
+    deepEq(m.changes, [55], "…which still writes afterwards");
+
+    const empty = mount(env, null);
+    empty.widget.finishPopoverEdit();
+    deepEq(empty.changes, [], "an empty bar is left empty");
+
+    plugin.unload();
+    m.widget.finishPopoverEdit();
+    ok(true, "a destroyed widget still answers the call");
+    cases++;
+  }
+
   // ======================================================================
   // E. settings
   // ======================================================================

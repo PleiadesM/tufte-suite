@@ -503,6 +503,14 @@ class ProgressWidget {
     if (!this.dead) this.inputEl.focus();
   }
 
+  // Obsidian 1.16 calls this on every property widget, without checking
+  // that it is there: on each row of the Properties panel before the tab
+  // moves to another file, and on a Bases cell before its row takes
+  // another note. Missing, it threw, and the tab stayed on the old note. It
+  // asks a widget to close its popover; the bar has none. A value not yet
+  // written is seen to by the blur that follows, or dropped with the row.
+  finishPopoverEdit() {}
+
   setValue(value) {
     if (this.dead) return;
     this.value = toValue(value);
