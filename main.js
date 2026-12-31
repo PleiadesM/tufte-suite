@@ -1,12 +1,12 @@
 /* ============================================================================
- * Tufte Suite 1.6.0 - the Tufte plugins bundled as one plugin.
+ * Tufte Suite 1.6.1 - the Tufte plugins bundled as one plugin.
  *
  * GENERATED FILE - built 2026-08-14 by build-tufte-suite.js from:
  *   tufte-backlinks 1.0.1     (embedded verbatim)
  *   tufte-figures 1.9.1       (embedded with ONE patch: quilt store path -> plugins/tufte-suite/quilts)
  *   tufte-inline 1.4.0        (embedded verbatim)
  *   tufte-sidenotes 1.10.0    (embedded verbatim)
- *   tufte-roam-sidebar 1.0.1  (embedded verbatim)
+ *   tufte-roam-sidebar 1.1.0  (embedded verbatim)
  *   tufte-explorer 1.0.1      (embedded verbatim)
  *   tufte-progress 1.0.1      (embedded verbatim)
  *   tufte-banner 1.0.0        (embedded verbatim)
@@ -6226,11 +6226,11 @@ defineSubmodule({
   key: "roam",
   id: "tufte-roam-sidebar",
   name: "Roam Research Sidebar Mode",
-  version: "1.0.1",
+  version: "1.1.0",
   blurb: "A two-panel layout after Roam Research: a main panel and a sidebar panel, flat stacked tabs, and one command to hide both sidebars. Off by default.",
   defaultEnabled: false
 }, function (module, exports, require) {
-/*<<<TUFTE-SUITE:BEGIN tufte-roam-sidebar/main.js v1.0.1>>>*/
+/*<<<TUFTE-SUITE:BEGIN tufte-roam-sidebar/main.js v1.1.0>>>*/
 const obsidian = require("obsidian");
 const { Plugin, PluginSettingTab, Setting } = obsidian;
 
@@ -6287,7 +6287,8 @@ function tt(s) {
         Hotkeys page at the command.
      3. Mod+Shift+Click on anything that opens a note — a link, a file
         explorer row, a search result — opens it as a new tab in the sidebar
-        panel (stock Obsidian treats it as Mod+Click).
+        panel (stock Obsidian treats it as Mod+Click). Results in the
+        Omnisearch plugin's windows are included; see steerOmnisearch().
      4. FLAT STACKS. "Stack tabs" draws each tab's title as a flat bar, the
         bars running top to bottom with the open page between them, instead
         of Obsidian's side-by-side sliding panes. The sidebar panel stacks on
@@ -6353,6 +6354,8 @@ const ARMING_EVENTS = {
   pointerdown: 1, pointerup: 1, touchend: 1
 };
 const MODIFIER_KEYS = { Control: 1, Shift: 1, Meta: 1, Alt: 1, AltGraph: 1, OS: 1 };
+// A result in the Omnisearch plugin's windows (vault and in-file search).
+const OMNISEARCH_RESULT = ".omnisearch-modal .omnisearch-result";
 // How many tab-group ids to remember per list (see autoStack).
 const STACK_MEMORY = 50;
 
@@ -6416,7 +6419,7 @@ module.exports = class TufteRoamSidebarPlugin extends Plugin {
     this.undos = [];
     this.features = { cap: false, click: false, stack: false };
     this.flatActive = false;
-    this.armedAt = 0;
+    this.disarm();
     this.enforcing = false;
     this.foldGaveUpOn = null;
     this.enforceTimer = null;
@@ -6463,12 +6466,12 @@ module.exports = class TufteRoamSidebarPlugin extends Plugin {
     const ws = this.app.workspace;
     if (this.features.click) {
       // A new gesture cancels an arming nothing consumed. Both listeners
-      // only clear a number: they never stop or prevent the event.
+      // only disarm: they never stop or prevent the event.
       this.registerDomEvent(
         document,
         "mousedown",
         (evt) => {
-          if (!(evt.detail > 1)) this.armedAt = 0;
+          if (!(evt.detail > 1)) this.disarm();
         },
         { capture: true }
       );
@@ -6476,10 +6479,19 @@ module.exports = class TufteRoamSidebarPlugin extends Plugin {
         document,
         "keydown",
         (evt) => {
-          if (!evt.repeat && MODIFIER_KEYS[evt.key] !== 1) this.armedAt = 0;
+          if (!evt.repeat && MODIFIER_KEYS[evt.key] !== 1) this.disarm();
         },
         { capture: true }
       );
+      // Omnisearch opens its window in whichever Obsidian window has the
+      // focus, pop-outs included.
+      const watch = (doc) =>
+        this.registerDomEvent(doc, "click", (evt) => this.steerOmnisearch(evt), { capture: true });
+      watch(document);
+      for (const popout of (ws.floatingSplit && ws.floatingSplit.children) || []) {
+        if (popout.win && popout.win.document) watch(popout.win.document);
+      }
+      this.registerEvent(ws.on("window-open", (popout, win) => watch(win.document)));
     }
     if (this.features.stack) {
       // Folding: Obsidian's own handler (delegated on the tab group) selects
@@ -6665,9 +6677,11 @@ module.exports = class TufteRoamSidebarPlugin extends Plugin {
         function (newLeaf) {
           // Any getLeaf() spends the arming, so a click that ends up asking
           // for something else cannot leak into a later, unrelated call.
+          const focus = plugin.armedFocus;
           const armed = this === ws && plugin.takeArmed();
           if (armed && (newLeaf === "tab" || newLeaf === true)) {
             const leaf = plugin.openInSidebar();
+            if (leaf && focus && ws.activeLeaf !== leaf) ws.setActiveLeaf(leaf, { focus: true });
             if (leaf) return leaf;
           }
           return callOriginal(this, arguments);
@@ -6851,9 +6865,32 @@ module.exports = class TufteRoamSidebarPlugin extends Plugin {
     return leaf;
   }
 
+  // Omnisearch never asks Keymap.isModEvent what a click means. Up to 1.28
+  // it reads evt.ctrlKey alone to choose between a new tab and the current
+  // one, so Cmd is ignored on a Mac; 1.33 reads Cmd there. Both ignore Shift
+  // and ask for the new tab without an arming. A Mod+Shift+Click on one of its results is
+  // therefore armed here, on the way down, and shown to Omnisearch with Ctrl
+  // held; everything after that (history, the jump to the match, closing the
+  // window) stays Omnisearch's own. It jumps to the match in the ACTIVE note,
+  // so the new card is made active even when "Always focus new tabs" is off:
+  // otherwise the note being read would scroll instead.
+  steerOmnisearch(evt) {
+    const target = evt.target;
+    if (!isModShift(evt) || !target || typeof target.closest !== "function") return;
+    if (!target.closest(OMNISEARCH_RESULT)) return;
+    if (!evt.ctrlKey) Object.defineProperty(evt, "ctrlKey", { value: true });
+    this.armedAt = Date.now();
+    this.armedFocus = true;
+  }
+
+  disarm() {
+    this.armedAt = 0;
+    this.armedFocus = false;
+  }
+
   takeArmed() {
     const at = this.armedAt;
-    this.armedAt = 0;
+    this.disarm();
     return at > 0 && Date.now() - at <= ARM_WINDOW_MS;
   }
 

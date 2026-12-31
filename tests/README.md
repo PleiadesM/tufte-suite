@@ -277,7 +277,9 @@ order kept, rows turned into columns), the sidebar panel stacking itself and
 a manual unstack being respected, the flat stack's one-open-pane rule
 including the path a pre-existing group's bound ResizeObserver takes,
 drop placement by height, Mod+Shift+Click routing (single-use arming; what
-must not arm), the file-explorer row handler, the both-sidebars command, the
+must not arm), the same click on results in Omnisearch's windows (which read
+only `ctrlKey`; pop-out windows and "Always focus new tabs" off included), the
+file-explorer row handler, the both-sidebars command, the
 settings section, a localized command name, feature detection (one missing
 internal switches off one behaviour; phones get the command only), and that
 every wrapped method is the identical original again after unload — while a

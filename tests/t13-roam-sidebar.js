@@ -1328,9 +1328,109 @@ module.exports = async function t13() {
     eq(groupsOf(ctx)[1].children.length, before, "…and opens nothing by itself");
     deepEq(
       env.registries.domListeners.map((l) => l.type + (l.capture ? ":capture" : "")).sort(),
-      ["click", "click:capture", "keydown:capture", "mousedown:capture"],
-      "the module's DOM listeners: two arming-cancellers and the two halves of the bar-click reader"
+      ["click", "click:capture", "click:capture", "keydown:capture", "mousedown:capture"],
+      "the module's DOM listeners: two arming-cancellers, the two halves of the bar-click reader, and the Omnisearch reader"
     );
+    cases += 1;
+  }
+
+  // ---- B10a: results in Omnisearch's windows ------------------------------
+  {
+    // Omnisearch's own handler, as in 1.28.2: ctrlKey alone decides between
+    // a new tab and the current one; Keymap.isModEvent is never asked.
+    const ctx = await loadRoam();
+    const { ws, env, first } = ctx;
+    const doc = env.document;
+    const modal = doc.createElement("div");
+    modal.className = "omnisearch-modal prompt";
+    const row = doc.createElement("div");
+    row.className = "suggestion-item omnisearch-result";
+    const title = doc.createElement("span");
+    row.appendChild(title);
+    modal.appendChild(row);
+    doc.body.appendChild(modal);
+    let leaf = null;
+    let jumped = null; // where Omnisearch puts the cursor: the active note
+    const omnisearch = (e) => {
+      leaf = ws.getLeaf(e.ctrlKey ? true : false);
+      jumped = ws.activeLeaf;
+    };
+    row.addEventListener("click", omnisearch);
+    const press = (el, mods) => {
+      leaf = null;
+      el.dispatchEvent(new env.window.MouseEvent("mousedown", Object.assign({ bubbles: true, detail: 1 }, mods)));
+      const evt = new env.window.MouseEvent("click", Object.assign({ bubbles: true, cancelable: true, detail: 1 }, mods));
+      el.dispatchEvent(evt);
+      return evt;
+    };
+
+    // Cmd+Shift on a Mac, with no sidebar panel yet
+    const evt = press(title, { metaKey: true, shiftKey: true });
+    await env.settle();
+    let g = groupsOf(ctx);
+    eq(g.length, 2, "Cmd+Shift+Click on an Omnisearch result made the sidebar panel");
+    same(leaf.parent, g[1], "…and the result opens in it");
+    ok(!env.app.vault.getConfig("focusNewTab"), "('Always focus new tabs' is off here)");
+    same(jumped, leaf, "…and the jump to the match lands in the new card, not in the note being read");
+    eq(evt.defaultPrevented, false, "…and the click is not taken from Omnisearch");
+    const a = leaf;
+    press(row, { ctrlKey: true, shiftKey: true });
+    ok(leaf !== a && leaf.parent === g[1], "Ctrl+Shift+Click (Windows, Linux) adds a tab there");
+    same(jumped, leaf, "…and the jump lands in it too");
+    ws.setActiveLeaf(first, { focus: true });
+    same(ws.getLeaf("tab").parent, g[0], "…and the arming is spent");
+
+    // every other click keeps Omnisearch's own meaning
+    press(row, {});
+    same(leaf, ws.activeLeaf, "a plain click still uses the current tab");
+    press(row, { metaKey: true });
+    same(leaf, ws.activeLeaf, "so does Cmd+Click");
+    press(row, { shiftKey: true });
+    same(leaf, ws.activeLeaf, "and Shift+Click");
+    press(row, { ctrlKey: true });
+    same(leaf.parent, g[0], "Ctrl+Click still opens a new tab in the main panel");
+    const other = press(row, { metaKey: true, shiftKey: true, altKey: true });
+    eq(other.ctrlKey, false, "with Alt held as well, the click is left alone");
+
+    // the same class outside Omnisearch's window is not ours
+    const stray = doc.createElement("div");
+    stray.className = "omnisearch-result";
+    doc.body.appendChild(stray);
+    eq(press(stray, { metaKey: true, shiftKey: true }).ctrlKey, false, "a look-alike outside the window is left alone");
+    same(ws.getLeaf("tab").parent, g[0], "…and arms nothing");
+
+    // a click that opens nothing cannot steer the next one
+    const dead = doc.createElement("div");
+    dead.className = "omnisearch-result";
+    modal.appendChild(dead);
+    press(dead, { metaKey: true, shiftKey: true });
+    press(row, { ctrlKey: true });
+    same(leaf.parent, g[0], "a result that opened nothing does not arm the next click");
+    press(dead, { metaKey: true, shiftKey: true });
+    doc.body.dispatchEvent(new env.window.MouseEvent("mousedown", { bubbles: true, detail: 1 }));
+    ctx.M.Keymap.isModEvent(click("click", { metaKey: true, shiftKey: true }));
+    same(ws.getLeaf("tab").parent, g[1], "an ordinary Mod+Shift+Click after it opens its card");
+    same(ws.activeLeaf, first, "…and still leaves the focus where the setting says");
+
+    // a pop-out window opened later has a document of its own
+    const other2 = doc.implementation.createHTMLDocument("pop-out");
+    env.app.workspace.trigger("window-open", {}, { document: other2 });
+    const farModal = other2.createElement("div");
+    farModal.className = "omnisearch-modal";
+    const farRow = other2.createElement("div");
+    farRow.className = "omnisearch-result";
+    farRow.addEventListener("click", omnisearch);
+    farModal.appendChild(farRow);
+    other2.body.appendChild(farModal);
+    const cards = g[1].children.length;
+    press(farRow, { metaKey: true, shiftKey: true });
+    same(leaf.parent, g[1], "in a pop-out window, the result opens in the sidebar panel as well");
+    eq(g[1].children.length, cards + 1, "…as one card");
+
+    // gone with the module
+    ctx.plugin.unload();
+    eq(press(row, { metaKey: true, shiftKey: true }).ctrlKey, false, "after unload, Omnisearch sees the click as it was");
+    eq(press(farRow, { metaKey: true, shiftKey: true }).ctrlKey, false, "…in the pop-out window too");
     cases += 1;
   }
 
