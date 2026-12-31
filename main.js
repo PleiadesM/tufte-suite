@@ -1,5 +1,5 @@
 /* ============================================================================
- * Tufte Suite 1.6.1 - the Tufte plugins bundled as one plugin.
+ * Tufte Suite 1.6.2 - the Tufte plugins bundled as one plugin.
  *
  * GENERATED FILE - built 2026-08-14 by build-tufte-suite.js from:
  *   tufte-backlinks 1.0.1     (embedded verbatim)

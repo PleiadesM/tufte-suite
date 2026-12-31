@@ -88,6 +88,8 @@ Note Banner is a rewrite based on [Simple Banner](https://github.com/eatcodeplay
 
 ## Changelog
 
+- **1.6.2** (2026-12-31)
+  - Shorten the plugin's description to fit the directory's limit
 - **1.6.1** (2026-12-30)
   - Cmd/Ctrl + Shift + Click opens Omnisearch results in the sidebar panel
 - **1.6.0** (2026-12-30)

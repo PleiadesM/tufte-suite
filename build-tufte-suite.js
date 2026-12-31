@@ -37,7 +37,7 @@ const MODULE_ROOTS = [
 
 const SUITE_ID = "tufte-suite";
 const SUITE_NAME = "Tufte Suite";
-const SUITE_VERSION = "1.6.1";
+const SUITE_VERSION = "1.6.2";
 const BUILD_DATE = "2026-08-14";
 
 // Order == the four plugins' relative order in community-plugins.json
@@ -2376,11 +2376,16 @@ const manifest = {
   version: SUITE_VERSION,
   minAppVersion: minAppVersions[0],
   description:
-    "Eight Tufte modules - Sidenotes, Figures, Inline, Backlinks, Roam Research Sidebar Mode, Explorer Pins and Icons, Progress Property, and Note Banner - bundled as a single plugin with per-module toggles. Disable the standalone plugins while this is enabled.",
+    "Eight Tufte modules - Sidenotes, Figures, Inline, Backlinks, Roam Research Sidebar Mode, Explorer Pins and Icons, Progress Property, and Note Banner - in one plugin, each switchable on its own. Disable the standalone plugins while this is enabled.",
   author: MODULES[0].manifest.author,
   authorUrl: MODULES[0].manifest.authorUrl,
   isDesktopOnly: false,
 };
+// The community directory's automated review rejects a longer description.
+assert(
+  manifest.description.length <= 250,
+  "manifest description is " + manifest.description.length + " characters; the limit is 250"
+);
 
 // ---------------------------------------------------------------------------
 // Write output
