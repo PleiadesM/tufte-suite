@@ -1,0 +1,10 @@
+{
+  "id": "tufte-banner",
+  "name": "Note Banner",
+  "version": "1.0.0",
+  "minAppVersion": "1.4.0",
+  "description": "Draw the image named in a note's banner property as a band across the top of the note, fading into the page.",
+  "author": "Daocheng Lin",
+  "authorUrl": "https://github.com/PleiadesM",
+  "isDesktopOnly": false
+}

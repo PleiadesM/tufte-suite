@@ -15,7 +15,10 @@ const TESTS = [
   ["t12-stale-section", "./t12-stale-section"],
   ["t13-roam-sidebar", "./t13-roam-sidebar"],
   ["t14-explorer", "./t14-explorer"],
-  ["t15-progress", "./t15-progress"]
+  ["t15-progress", "./t15-progress"],
+  ["t16-banner", "./t16-banner"],
+  ["t17-sidenote-lift", "./t17-sidenote-lift"],
+  ["t18-table-borders", "./t18-table-borders"]
 ];
 
 const only = process.argv[2];

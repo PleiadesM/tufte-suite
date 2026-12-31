@@ -16,7 +16,7 @@
 //      keyboard changes debounced and flushed on blur and on unload,
 //      Enter / Escape blur, presses kept from the cell's own handlers;
 //   E. settings: sanitized on load, persisted, live redraw at 20 and 10;
-//   F. in the Suite: on by default, last, its section joins the settings,
+//   F. in the Suite: on by default, before Note Banner, its section joins the settings,
 //      toggled off and on cleanly, and the same DOM as standalone;
 //   G. tt() routing for the type's name.
 
@@ -874,14 +874,14 @@ module.exports = async function t15() {
     });
     eq(plugin.isModuleEnabled("progress"), true, "progress is on by default");
     const ids = plugin.loadedSubs.map((s) => s.manifest.id);
-    eq(ids[ids.length - 1], "tufte-progress", "progress loads last");
+    eq(ids[ids.length - 2], "tufte-progress", "progress loads second to last, before Note Banner");
     ok(entryOf(env), "the type is registered by the Suite");
     eq(entryOf(env).name(), "Progress", "name() in the Suite");
     deepEq(manager(env).triggers, [["changed", "done"]], "the Suite load refreshes assigned properties");
     eq(
       plugin.settingSections.map((s) => s.def.id).join(","),
-      "tufte-figures,tufte-explorer,tufte-progress",
-      "its settings section comes last"
+      "tufte-figures,tufte-explorer,tufte-progress,tufte-banner",
+      "its settings section follows explorer's"
     );
     eq(env.adapter.__has(DATA), false, "nothing is written into a standalone folder");
 
@@ -909,7 +909,7 @@ module.exports = async function t15() {
     await plugin.setModuleEnabled("progress", true);
     await env.settle();
     ok(entryOf(env), "on: the type is back");
-    eq(plugin.settingSections.length, 3, "on: one progress section, not two");
+    eq(plugin.settingSections.length, 4, "on: one progress section, not two");
 
     plugin.unload();
     await env.settle();

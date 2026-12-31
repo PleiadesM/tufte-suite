@@ -2,25 +2,26 @@
 
 ![Obsidian Plugin](https://img.shields.io/badge/Obsidian-Plugin-7B2FBF) ![license MIT](https://img.shields.io/badge/license-MIT-4C9A2A) ![Dark & Light Supported](https://img.shields.io/badge/Dark_%26_Light-Supported-C9A227) ![Mobile Supported](https://img.shields.io/badge/Mobile-Supported-1E88C7)
 
-The companion plugin for the [**Tufte for Obsidian**](https://github.com/PleiadesM/TufteObsidian) theme — sidenotes, figures, inline typography, rendered backlinks, a two-panel workspace, pins and icons for the file explorer, and a progress bar for properties in a single install, each switchable on its own.
+The companion plugin for the [**Tufte for Obsidian**](https://github.com/PleiadesM/TufteObsidian) theme — sidenotes, figures, inline typography, rendered backlinks, a two-panel workspace, pins and icons for the file explorer, a progress bar for properties, and a banner image for any note in a single install, each switchable on its own.
 
-This replaces the four separate plugins (Tufte Sidenotes, Tufte Figures, Tufte Inline, Tufte Backlinks). Their code lives on here as four of the Suite's seven modules; the standalone repositories are archived and no longer updated. The other three modules, Roam Research Sidebar Mode, Explorer Pins and Icons, and Progress Property, were written for the Suite and were never released as separate plugins.
+This replaces the four separate plugins (Tufte Sidenotes, Tufte Figures, Tufte Inline, Tufte Backlinks). Their code lives on here as four of the Suite's eight modules; the standalone repositories are archived and no longer updated. The other four modules, Roam Research Sidebar Mode, Explorer Pins and Icons, Progress Property, and Note Banner, were written for the Suite and were never released as separate plugins.
 
-## The seven modules
+## The eight modules
 
 | Module | What it does |
 |---|---|
-| **Tufte Sidenotes** | Renders `[^…]` footnotes and `[!sidenote]` / `[!marginnote]` callouts as true sidenotes in the margin gutter (Reading view), keeping the editor single-column. Marginalia collapse to tap-to-reveal on narrow panes. |
+| **Tufte Sidenotes** | Renders `[^…]` footnotes and `[!sidenote]` / `[!marginnote]` callouts as true sidenotes in the margin gutter (Reading view), keeping the editor single-column. A sidenote stands level with the line that holds its number, a margin note with the first line of its paragraph, and crowded notes stack downward. Marginalia collapse to tap-to-reveal on narrow panes. |
 | **Tufte Figures** | Drop or paste an image to compose column, full-width, and margin figures with proper captions; multi-image rows; an image-quilt generator; click-to-enlarge; auto-numbered clickable references. |
 | **Tufte Inline** | Inline shorthands, in Reading view *and* Live Preview: `^^text^^` small-caps openers, `&&text&&` italic run-ins, `@@字@@` two-line CJK drop caps. |
 | **Tufte Backlinks** | Renders Linked and Unlinked mention snippets as formatted Markdown — headings at body size, the backlink reference itself bold, underlined, accent red. Search is left untouched. |
 | **Roam Research Sidebar Mode** | *Off by default.* A layout after Roam Research: the main area holds at most a main panel and one sidebar panel, at 6 : 4 by default; any further split opens as a tab in the sidebar panel, and Cmd/Ctrl + Shift + Click opens a note there. Stacked tabs become flat bars from top to bottom, and the sidebar panel stacks itself once it holds two tabs; a click on the open page's own bar folds it. A button at the end of the main panel's tab strip (and a command) hides and shows the sidebar panel, and one command hides both of Obsidian's sidebars. On phones, which have no splits, only that last command applies. |
 | **Explorer Pins and Icons** | Right-click a file or folder in the file explorer to pin it to the top of its folder or to give it an icon and a color. Pinned rows sort first within their folder, are set one size larger, and are followed by a gap. Icons come from Obsidian's built-in icon set or an emoji; colors are seven named inks or a custom color. Two commands pin or unpin the current file and set its icon, and a button in the module's settings imports the pins and icons of the File Explorer++ and Iconize plugins. |
 | **Progress Property** | Adds a property type, Progress. A property given that type holds a number from 0 to 100 and is drawn as a bar: a hairline rule, a heavier line for the part done, a dot at each milestone (every 25% by default, or every 20% or 10%), and the percentage after it; at 100% the line, the dots and the figure take the accent color. In a note's Properties panel and in a Bases table the bar is set by dragging it or with the arrow keys, and a drag catches on a milestone when it comes close (this can be turned off); Bases cards, list and kanban views show the same bar read-only. The note stores only the number, which is what Obsidian shows when the module is off. |
+| **Note Banner** | Draws the image named in a note's `banner` property as a band across the top of the note, above the title and the properties, fading into the page, in Live Preview and Reading view. The value is a link to an image in the vault (`banner: "[[image.webp]]"`), a path, or a web address. The text of the link moves the image or repeats it: `"[[image.webp\|0x40]]"` puts it 0px to the right and 40px down, `"[[image.webp\|repeat]]"` tiles it. The property's name and the band's height, note offset, corner radius, side margins and fade are settings, and a button imports those of the Simple Banner plugin. The module does nothing until a note has the property, and draws nothing while Simple Banner, Pretty Properties or another banner plugin is enabled. |
 
-Every module can be turned off individually in **Settings → Tufte Suite**, so installing the Suite never forces a feature on you. Roam Research Sidebar Mode starts off and must be turned on there; the other six start on. Tufte Figures' own settings (drop interception, label prefix, quilt output folder) live in that same tab, as do the sidebar panel's width, the explorer import, and the progress bar's milestones and snapping.
+Every module can be turned off individually in **Settings → Tufte Suite**, so installing the Suite never forces a feature on you. Roam Research Sidebar Mode starts off and must be turned on there; the other seven start on. Tufte Figures' own settings (drop interception, label prefix, quilt output folder) live in that same tab, as do the sidebar panel's width, the explorer import, the progress bar's milestones and snapping, and the banner's property and measurements.
 
-The plugin renders the structure; the [Tufte theme](https://github.com/PleiadesM/TufteObsidian) supplies the typography. Tufte Sidenotes and Tufte Figures stay dormant unless the Tufte theme is active; the other five modules do not check the theme.
+The plugin renders the structure; the [Tufte theme](https://github.com/PleiadesM/TufteObsidian) supplies the typography. Tufte Sidenotes and Tufte Figures stay dormant unless the Tufte theme is active; the other six modules do not check the theme.
 
 ## Install
 
@@ -49,11 +50,11 @@ Until the three steps are done, the module hides the other plugin's icon or pin 
 ## Requirements
 
 - Obsidian 1.4.0 or newer.
-- Desktop and mobile. No network access, no telemetry, no build step to install.
+- Desktop and mobile. No telemetry, no build step to install. The only network access is for a banner whose property is a web address: that image is requested when the note opens, in every mode, as any web image is.
 
 ## How this plugin is built
 
-`main.js` is **generated**, and the seven modules are kept as real, separate sources under [`src/modules/`](src/modules). The build embeds each module's `main.js` byte-for-byte inside a CommonJS factory wrapper, then appends the Suite runtime that loads them as sub-plugins:
+`main.js` is **generated**, and the eight modules are kept as real, separate sources under [`src/modules/`](src/modules). The build embeds each module's `main.js` byte-for-byte inside a CommonJS factory wrapper, then appends the Suite runtime that loads them as sub-plugins:
 
 ```bash
 node build-tufte-suite.js
@@ -61,11 +62,11 @@ node build-tufte-suite.js
 
 Do not hand-edit `main.js` — edit the module under `src/modules/<id>/` and rebuild. The build refuses to run if the embedded bytes would not match their source, so the bundle can never silently drift from the modules it claims to contain. There is exactly one deliberate deviation from verbatim embedding: Tufte Figures' quilt-store path, rewritten to live under the Suite's own folder. `styles.css` is the modules' stylesheets concatenated in load order (Tufte Inline has none — its styling belongs to the theme).
 
-Module load order — backlinks, figures, inline, sidenotes — is load-bearing rather than cosmetic: sidenotes and figures both register capture-phase document handlers and both claim `marginnote` callouts, and this order reproduces the behavior the four standalone plugins had. The three Suite-era modules load last, Roam Research Sidebar Mode, then Explorer Pins and Icons, then Progress Property; none registers a post-processor, so none changes the order of anything above it.
+Module load order — backlinks, figures, inline, sidenotes — is load-bearing rather than cosmetic: sidenotes and figures both register capture-phase document handlers and both claim `marginnote` callouts, and this order reproduces the behavior the four standalone plugins had. The four Suite-era modules load last, Roam Research Sidebar Mode, then Explorer Pins and Icons, then Progress Property, then Note Banner; none registers a post-processor, so none changes the order of anything above it.
 
 ### Tests
 
-An equivalence harness runs each of the four original modules twice — once standalone, once through the Suite — in two isolated fake-Obsidian environments built on jsdom, and requires the rendered DOM to come out byte-identical. The three Suite-era modules have no standalone version to match, so their tests run them against models of the Obsidian internals they wrap:
+An equivalence harness runs each of the four original modules twice — once standalone, once through the Suite — in two isolated fake-Obsidian environments built on jsdom, and requires the rendered DOM to come out byte-identical. The four Suite-era modules have no standalone version to match, so their tests run them against models of the Obsidian internals they wrap:
 
 ```bash
 cd tests
@@ -73,18 +74,31 @@ npm install
 node run-all.js
 ```
 
-Fifteen groups cover rendered output, command identity, registration and event ordering, settings import and persistence, the settings tab, module toggles, the unload cascade, typefaces, localization, and the three Suite-era modules. See [`tests/README.md`](tests/README.md) for what the harness stubs and what it deliberately cannot reach (CodeMirror Live Preview decorations, canvas quilt generation, and real drag-and-drop need a human in Obsidian).
+Eighteen groups cover rendered output, command identity, registration and event ordering, settings import and persistence, the settings tab, module toggles, the unload cascade, typefaces, localization, the four Suite-era modules, the placement of notes level with their text, and the table borders switch. See [`tests/README.md`](tests/README.md) for what the harness stubs and what it deliberately cannot reach (CodeMirror Live Preview decorations, canvas quilt generation, and real drag-and-drop need a human in Obsidian).
 
 ## Credits
 
 Built alongside the [Tufte for Obsidian](https://github.com/PleiadesM/TufteObsidian) theme, adapted from [Tufte CSS](https://edwardtufte.github.io/tufte-css/) and Edward Tufte's book design.
 
+Note Banner is a rewrite based on [Simple Banner](https://github.com/eatcodeplay/obsidian-simple-banner) by Sandro Ducceschi (MIT license), which its author has archived.
+
 ## License
 
-[MIT](LICENSE) © 2026 Daocheng Lin.
+[MIT](LICENSE) © 2026 Daocheng Lin. Simple Banner, on which Note Banner is based, is © 2025 Sandro Ducceschi, also under the MIT license; its notice is in the module's folder, [`src/modules/tufte-banner/`](src/modules/tufte-banner).
 
 ## Changelog
 
+- **1.6.0** (2026-12-30)
+  - Add Note Banner, on by default
+  - Name an image in a note's banner property to show it
+  - Position or tile the image in the link text
+  - Import Simple Banner's settings with one button
+  - Sidenotes level with the line of their number
+  - Margin notes level with the first line of their paragraph
+  - Crowded notes stack downward
+  - Figure captions no longer sit above images in narrow panes
+  - Add a Table borders switch, off by default
+  - Pair with theme Tufte 1.26.0
 - **1.5.2** (2026-12-30)
   - Notes with a progress bar no longer keep other notes from opening
   - Rows no longer vanish from Bases tables with a progress bar

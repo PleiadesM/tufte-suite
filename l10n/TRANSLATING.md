@@ -9,6 +9,7 @@ The single source of truth for every user-visible string is the
 - `strings-roam.json` — Roam Research Sidebar Mode (its command and settings)
 - `strings-explorer.json` — Explorer Pins and Icons (its menu items, commands, icon picker and settings)
 - `strings-progress.json` — Progress Property (its property type name and settings)
+- `strings-banner.json` — Note Banner (its settings)
 - `strings-suite.json` — the Suite settings tab, Typefaces section and companion-script catalog
 
 Each entry maps the **exact English literal** (the key — English is never
@@ -34,6 +35,7 @@ first, then base language, then English.
    for serif/sans, weight, cut, face).
 2. **Never translate:** product names (Tufte, Tufte Suite, Obsidian,
    Roam Research, et-book, Cabin, Style Settings, Bases, File Explorer++, Iconize,
+   Simple Banner,
    Lucide), font family names (Gill Sans,
    Songti SC, Hiragino Mincho ProN, Noto Serif JP, PT Serif, Amiri, …),
    file names (`data.json`), CSS tokens, and the inline marker syntax

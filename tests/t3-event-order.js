@@ -2,13 +2,13 @@
 
 // The suite's registration ORDER must equal the concatenation of the
 // originals' own registration order, in the canonical load order (the four,
-// then Explorer Pins and Icons, then Progress Property; Roam Research Sidebar
-// Mode is off by default).
+// then Explorer Pins and Icons, then Progress Property and Note Banner; Roam
+// Research Sidebar Mode is off by default).
 
 const { loadSuite, loadOriginal, assert } = require("./harness");
 const { ok, eq, deepEq } = assert;
 
-const ORDER = ["backlinks", "figures", "inline", "sidenotes", "explorer", "progress"];
+const ORDER = ["backlinks", "figures", "inline", "sidenotes", "explorer", "progress", "banner"];
 
 function domSeq(env) {
   return env.registries.domListeners.map(

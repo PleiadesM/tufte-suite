@@ -1,0 +1,58 @@
+/* Note Banner — the image named in a note's banner property, as a band across
+   the top of the note. The geometry and the fade follow Simple Banner (MIT,
+   (c) 2025 Sandro Ducceschi; see LICENSE-simple-banner.txt).
+
+   The module sets on the scroller, from its settings:
+     --tufte-banner-height, -note-offset, -radius, -padding
+   and on the band, from the note:
+     --tufte-banner-image, -x, -y
+
+   The gradient is a token so that a theme or snippet can change the fade. */
+.tufte-banner {
+  --tufte-banner-fade: linear-gradient(180deg, transparent 25%, var(--background-primary));
+}
+
+/* The scroller. As a stacking context of its own it lets the band lie below
+   the text without the text being positioned: Reading view measures its
+   sections from the scroller, and a positioned sizer would take its place. */
+.workspace-leaf-content .view-content > .markdown-source-view.mod-cm6 > .cm-editor > .cm-scroller.tufte-banner-host,
+.workspace-leaf-content .view-content > .markdown-reading-view > .markdown-preview-view.tufte-banner-host {
+  position: relative;
+  isolation: isolate;
+  padding-top: calc(var(--tufte-banner-height) + var(--tufte-banner-note-offset));
+}
+
+/* Below the editor's selection layer too, which sits at -2. */
+.tufte-banner {
+  position: absolute;
+  z-index: -3;
+  top: 0;
+  left: var(--tufte-banner-padding);
+  right: var(--tufte-banner-padding);
+  height: var(--tufte-banner-height);
+  border-radius: var(--tufte-banner-radius);
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  background-color: rgba(0, 0, 0, 0.2);
+  background-image: var(--tufte-banner-image);
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: calc(50% + var(--tufte-banner-x)) calc(50% + var(--tufte-banner-y));
+  box-shadow: inset 0 2px 4px 1px rgba(0, 0, 0, 0.1);
+}
+.tufte-banner.is-repeating {
+  background-repeat: repeat;
+  background-size: auto;
+}
+/* The foot has faded into the page: square corners there leave no hairline. */
+.tufte-banner.is-faded {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.tufte-banner.is-faded::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--tufte-banner-fade);
+}

@@ -51,6 +51,7 @@ const TARGETS = [
   { name: "roam", file: path.join(moduleDir("tufte-roam-sidebar"), "main.js") },
   { name: "explorer", file: path.join(moduleDir("tufte-explorer"), "main.js") },
   { name: "progress", file: path.join(moduleDir("tufte-progress"), "main.js") },
+  { name: "banner", file: path.join(moduleDir("tufte-banner"), "main.js") },
   // The Suite runtime is held INSIDE a template literal in the generator, so
   // its block's backslashes must be doubled — otherwise the literal decodes
   // JSON escapes like \" while emitting main.js and corrupts the output.

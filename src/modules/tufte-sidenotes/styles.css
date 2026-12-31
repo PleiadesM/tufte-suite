@@ -100,8 +100,12 @@ body.tufte-sidenotes-enabled .markdown-preview-view .callout[data-callout="siden
 body.tufte-sidenotes-enabled .markdown-preview-view .callout[data-callout="marginnote"] {
   float: right !important;
   clear: right !important;
-  width: 22cqi !important;                       /* pane-proportional (Tufte-style %), scales so it never overflows */
-  margin: 0.3rem -24cqi 1rem 1rem !important;    /* pulled into the gutter proportionally (pull 24 > width 22) */
+  /* The theme's note column and gap; the fallbacks serve a theme without
+     the tokens, and the surfaces outside a note pane. The pull is wider
+     than the note, and there is no left margin (the gap separates note
+     and text), so the float takes no room from the column. */
+  width: var(--tufte-note-width, 22cqi) !important;
+  margin: 0.3rem calc(-1 * (var(--tufte-note-width, 22cqi) + var(--tufte-note-gap, 2cqi))) 1rem 0 !important;
   background: transparent !important;
   background-color: transparent !important;
   border: none !important;

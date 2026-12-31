@@ -119,9 +119,15 @@ function firstTypefaceRow(env, containerEl) {
   };
 }
 
-// The suite's module toggle rows (name + description).
+// The suite's module toggle rows (name + description): those under the
+// first heading, up to the next one.
 function moduleToggleRows(env, containerEl) {
-  return Array.from(containerEl.querySelectorAll(":scope > .setting-item"))
+  const rows = Array.from(containerEl.querySelectorAll(":scope > .setting-item"));
+  const nextHeading = rows.findIndex(
+    (el, i) => i > 0 && el.classList.contains("setting-item-heading")
+  );
+  return rows
+    .slice(0, nextHeading)
     .map((el) => ({
       el,
       s: env.registries.settings.find((x) => x.settingEl === el)
@@ -178,7 +184,7 @@ module.exports = async function t11() {
     const toggles = moduleToggleRows(en.env, tab.containerEl);
     deepEq(
       toggles.map((t) => t.name),
-      ["Tufte Backlinks", "Tufte Figures", "Tufte Inline", "Tufte Sidenotes", "Roam Research Sidebar Mode", "Explorer Pins and Icons", "Progress Property"],
+      ["Tufte Backlinks", "Tufte Figures", "Tufte Inline", "Tufte Sidenotes", "Roam Research Sidebar Mode", "Explorer Pins and Icons", "Progress Property", "Note Banner"],
       label + ": module display names"
     );
     eq(
@@ -247,7 +253,7 @@ module.exports = async function t11() {
   const zhToggles = moduleToggleRows(zh.env, zhTab.containerEl);
   deepEq(
     zhToggles.map((t) => t.name),
-    ["Tufte Backlinks", "Tufte Figures", "Tufte Inline", "Tufte Sidenotes", "Roam Research Sidebar Mode", "Explorer Pins and Icons", "Progress Property"],
+    ["Tufte Backlinks", "Tufte Figures", "Tufte Inline", "Tufte Sidenotes", "Roam Research Sidebar Mode", "Explorer Pins and Icons", "Progress Property", "Note Banner"],
     "module display names stay English — they are product names"
   );
   eq(

@@ -15,7 +15,8 @@ const IDS = {
   sidenotes: "tufte-sidenotes",
   roam: "tufte-roam-sidebar",
   explorer: "tufte-explorer",
-  progress: "tufte-progress"
+  progress: "tufte-progress",
+  banner: "tufte-banner"
 };
 const MODULE_ROOTS = [
   path.join(SUITE_ROOT, "src", "modules"),

@@ -31,7 +31,7 @@ and evaluated with `new Function(...)`; nothing under the vault is ever written.
 | `harness/load.js` | Reads plugin files as text, evaluates them in sloppy mode with the fake `require` and the shadowed globals. |
 | `harness/fixtures.js` | The fixture corpus (pure data; each env builds its own identical copy). |
 | `harness/assert.js` | Tiny assertion helpers with readable diffs. |
-| `t1…t14`, `run-all.js` | The tests. |
+| `t1…t18`, `run-all.js` | The tests. |
 
 ---
 
@@ -284,7 +284,7 @@ every wrapped method is the identical original again after unload — while a
 wrapper someone else added later is left in place.
 
 **t14** covers Explorer Pins and Icons (`tufte-explorer`, added 2026-11-27),
-the Suite-era sixth module, which is ON by default and loads last. In the
+the Suite-era sixth module, which is ON by default. In the
 Suite it checks the default, the load order, the settings section and an
 off/on cycle. The rest runs the module against a MODEL of the file explorer
 view (`getSortedFolderItems` on the prototype, `sort()` through every folder
@@ -300,6 +300,36 @@ commands, the icon picker (chunked grid, search, colours, emoji, Enter), the
 import from File Explorer++ and Iconize, a deferred leaf, a throwing
 internal, and an unload that restores the method and strips every trace
 while leaving a later wrapper in place.
+
+**t16** covers Note Banner (`tufte-banner`, added 2026-12-30), ON by default
+and last in the load order. It checks the property's value formats and what
+is refused, the CSS escaping of the address, and then runs the module against
+a model of Markdown views (both scrollers, an embedded note, a popout, a
+sidebar leaf) and of the vault and metadata events: updates in every view, a
+mode switch, missing and unloadable images, the stand-aside for other banner
+plugins, settings and the Simple Banner import, a clean unload, and that no
+note, frontmatter or network call is ever made.
+
+**t17** covers the notes that stand level with their text in Reading view
+(`NoteLeveler` in `tufte-sidenotes`, added 2026-12-30). It checks the pure
+arithmetic (`stackMarginItems`: targets, stacking in source order, captions,
+margin figures and full-width blocks, a queue that scrolled away, and 5000
+random stacks in which nothing may overlap) and then the wiring over
+stubbed rects and a stubbed ResizeObserver: which line a sidenote and a margin
+note take, no write without a change, one pass per frame, no lift in a
+collapsed pane, print, Live Preview, a hover preview or under another theme,
+and an unload that leaves no lift, observer or listener. jsdom has no
+ResizeObserver, so in every other group the leveler stays idle. Real layout is
+not covered here.
+
+**t18** covers the suite-level "Tables (Tufte theme)" section (added
+2026-12-30): the one "Table borders" toggle, off by default with no key
+saved. It checks that turning it on puts `tufte-table-borders` on `<body>`
+and saves `__tableBorders` without a redraw or a module reload, that a load
+with the key saved sets the class, that turning it off removes both and
+keeps all other saved data, that unloading the Suite removes the class, and
+that the row is translated (German). How the borders look is the theme's
+CSS and is not covered here.
 
 ### No behavioural differences found
 

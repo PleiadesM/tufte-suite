@@ -11,7 +11,8 @@ const EXPECTED_IDS = [
   "tufte-sidenotes",
   // Suite-era, on by default (Roam Research Sidebar Mode is off by default).
   "tufte-explorer",
-  "tufte-progress"
+  "tufte-progress",
+  "tufte-banner"
 ];
 
 const EXPECTED_COMMANDS = [
@@ -46,7 +47,7 @@ async function runVariant(addChildAutoloads, golden) {
   const r = env.registries;
 
   ok(Array.isArray(plugin.loadedSubs), label + ": plugin.loadedSubs must be an array");
-  eq(plugin.loadedSubs.length, 6, label + ": six submodules must load (roam is off by default)");
+  eq(plugin.loadedSubs.length, 7, label + ": seven submodules must load (roam is off by default)");
   deepEq(
     plugin.loadedSubs.map((s) => s.manifest.id),
     EXPECTED_IDS,
@@ -80,12 +81,13 @@ async function runVariant(addChildAutoloads, golden) {
   eq(r.settingTabs.length, 1, label + ": exactly one setting tab (the suite's own)");
   eq(
     plugin.settingSections.length,
-    3,
-    label + ": exactly three captured sub-plugin settings sections"
+    4,
+    label + ": exactly four captured sub-plugin settings sections"
   );
   eq(plugin.settingSections[0].def.key, "figures", label + ": the first section is figures");
   eq(plugin.settingSections[1].def.key, "explorer", label + ": the second section is explorer");
   eq(plugin.settingSections[2].def.key, "progress", label + ": the third section is progress");
+  eq(plugin.settingSections[3].def.key, "banner", label + ": the fourth section is banner");
 
   return { env, plugin };
 }

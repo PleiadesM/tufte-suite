@@ -1,7 +1,7 @@
-/* Tufte Suite 1.5.2 - GENERATED 2026-08-14 by build-tufte-suite.js.
+/* Tufte Suite 1.6.0 - GENERATED 2026-08-14 by build-tufte-suite.js.
    One suite-level block (the settings tab bar), then a concatenation of
    the standalone plugins' styles.css in load order:
-   tufte-backlinks, tufte-figures, tufte-sidenotes, tufte-roam-sidebar, tufte-explorer, tufte-progress.
+   tufte-backlinks, tufte-figures, tufte-sidenotes, tufte-roam-sidebar, tufte-explorer, tufte-progress, tufte-banner.
    (tufte-inline has no styles.css; its styling lives in the Tufte theme.)
    Do not hand-edit; fix the generator (suite block) or the standalone
    plugin's styles.css and regenerate. */
@@ -186,7 +186,7 @@
   display: none;
 }
 
-/* ═══════════ tufte-figures 1.9.0 styles.css ═══════════ */
+/* ═══════════ tufte-figures 1.9.1 styles.css ═══════════ */
 
 /* ============================================================================
    Tufte Figures plugin styles
@@ -199,14 +199,15 @@
    Modes:
     1. [!figure]       — image in the text column, caption + "Fig. N."
                          FLOATED into the right margin with the sidenote
-                         plugin's exact recipe (float/clear right, 22cqi,
-                         −24cqi pull), so captions and sidenotes stack in
+                         plugin's exact recipe (float/clear right, the
+                         theme's note width and gap), so captions and
+                         sidenotes stack in
                          one clear:right queue — no more overlap — and
                          share the same left edge. (A two-column grid
                          until 2026-08-13: grid columns neither clear
                          floats nor get cleared, so a nearby sidenote
                          overlapped the caption, and the grid's caption
-                         edge sat 2cqi left of the sidenotes'.)
+                         edge sat one gap left of the sidenotes'.)
                          The postprocessor builds canonical caption/image
                          containers and folds the callout title into the
                          caption as a red italic label.
@@ -222,9 +223,9 @@
    In-text reference: rendered as a clickable black "(Fig. N)" with an
    underline — the same in editor live preview and in reading view.
 
-   Geometry mirrors the marginalia in tufte-sidenotes/styles.css: pane-
-   proportional `cqi` widths/pulls (22cqi caption in the 30cqi gutter) that
-   scale instead of overflowing, collapsing in-flow via the theme's
+   Geometry mirrors the marginalia in tufte-sidenotes/styles.css: the
+   theme's page tokens (note width, gap, full bleed), which follow the pane
+   and carry `cqi` fallbacks for a theme without them, collapsing in-flow via the theme's
    `@container tufte-pane (max-width: 760px)` (Tufte CSS's own breakpoint;
    + a 600px phone breakpoint).
    ============================================================================ */
@@ -270,21 +271,25 @@ body.tufte-figures-enabled .markdown-preview-view .callout[data-callout="figure"
 }
 
 /* Caption holder: floated into the margin with the sidenote plugin's EXACT
-   recipe (see tufte-sidenotes/styles.css) — float/clear right, 22cqi wide,
-   −24cqi pull, 1rem stand-off. Sharing the recipe is the whole fix:
+   recipe (see tufte-sidenotes/styles.css) — float/clear right, the
+   theme's note width, pulled out by that width and the gap. Sharing the
+   recipe is the whole fix:
      · clear:right makes every margin occupant — sidenote, marginnote,
        margin figure, this caption — queue below the previous one, so a
        sidenote near a figure can no longer overlap the caption;
      · identical width/margin math lands the caption's text on the same
        left edge as the sidenotes' (the old grid column started at the
-       text edge, 2cqi further left — the misalignment users saw).
+       text edge, one gap further left — the misalignment users saw).
+   No left margin: at 1rem it could outgrow the pull (narrow panes, large
+   text), and the float then took a sliver of the column and pushed the
+   full-width image below the caption.
    Only the top margin differs (0.1rem, not 0.3rem): it optically aligns
    the caption's first line with the top of its image. */
 body.tufte-figures-enabled .markdown-preview-view .callout[data-callout="figure"] .callout-content > .tufte-fig-caption-holder {
   float: right !important;
   clear: right !important;
-  width: 22cqi !important;
-  margin: 0.1rem -24cqi 1rem 1rem !important;
+  width: var(--tufte-note-width, 22cqi) !important;
+  margin: 0.1rem calc(-1 * (var(--tufte-note-width, 22cqi) + var(--tufte-note-gap, 2cqi))) 1rem 0 !important;
   color: var(--tufte-muted) !important;
   font-size: 0.85em !important;
   line-height: 1.4 !important;
@@ -345,9 +350,9 @@ body.tufte-figures-enabled .markdown-preview-view .callout[data-callout="figure-
   display: block !important;
   float: none !important;
   width: auto !important;
-  /* Extend rightward across the full marginalia gutter (proportional, so it
-     spans the column + gutter at any pane width). Reset at <=760px below. */
-  margin: 1.8rem -30cqi 1.8rem 0 !important;
+  /* Extend rightward across the gap and the note column (the theme's
+     tokens, so it spans the page at any pane width). Reset at <=760px below. */
+  margin: 1.8rem calc(-1 * var(--tufte-full-bleed, 30cqi)) 1.8rem 0 !important;
   padding: 0 !important;
   background: transparent !important;
   background-color: transparent !important;
@@ -422,8 +427,8 @@ body.tufte-figures-enabled .markdown-preview-view .callout[data-callout="figure-
 body.tufte-figures-enabled .markdown-preview-view .callout[data-callout="figure-margin"] {
   float: right !important;
   clear: right !important;
-  width: 22cqi !important;                         /* pane-proportional */
-  margin: 0.3rem -24cqi 1rem 1rem !important;      /* pulled into the gutter proportionally */
+  width: var(--tufte-note-width, 22cqi) !important;
+  margin: 0.3rem calc(-1 * (var(--tufte-note-width, 22cqi) + var(--tufte-note-gap, 2cqi))) 1rem 0 !important;
   background: transparent !important;
   background-color: transparent !important;
   border: none !important;
@@ -909,7 +914,7 @@ body.tufte-figures-enabled .markdown-preview-view .callout[data-callout="marginn
   }
 }
 
-/* ═══════════ tufte-sidenotes 1.9.1 styles.css ═══════════ */
+/* ═══════════ tufte-sidenotes 1.10.0 styles.css ═══════════ */
 
 /* ============================================================================
    Tufte Sidenotes plugin styles
@@ -1013,8 +1018,12 @@ body.tufte-sidenotes-enabled .markdown-preview-view .callout[data-callout="siden
 body.tufte-sidenotes-enabled .markdown-preview-view .callout[data-callout="marginnote"] {
   float: right !important;
   clear: right !important;
-  width: 22cqi !important;                       /* pane-proportional (Tufte-style %), scales so it never overflows */
-  margin: 0.3rem -24cqi 1rem 1rem !important;    /* pulled into the gutter proportionally (pull 24 > width 22) */
+  /* The theme's note column and gap; the fallbacks serve a theme without
+     the tokens, and the surfaces outside a note pane. The pull is wider
+     than the note, and there is no left margin (the gap separates note
+     and text), so the float takes no room from the column. */
+  width: var(--tufte-note-width, 22cqi) !important;
+  margin: 0.3rem calc(-1 * (var(--tufte-note-width, 22cqi) + var(--tufte-note-gap, 2cqi))) 1rem 0 !important;
   background: transparent !important;
   background-color: transparent !important;
   border: none !important;
@@ -1867,4 +1876,65 @@ body {
   .tufte-progress-input {
     display: none;
   }
+}
+
+/* ═══════════ tufte-banner 1.0.0 styles.css ═══════════ */
+
+/* Note Banner — the image named in a note's banner property, as a band across
+   the top of the note. The geometry and the fade follow Simple Banner (MIT,
+   (c) 2025 Sandro Ducceschi; see LICENSE-simple-banner.txt).
+
+   The module sets on the scroller, from its settings:
+     --tufte-banner-height, -note-offset, -radius, -padding
+   and on the band, from the note:
+     --tufte-banner-image, -x, -y
+
+   The gradient is a token so that a theme or snippet can change the fade. */
+.tufte-banner {
+  --tufte-banner-fade: linear-gradient(180deg, transparent 25%, var(--background-primary));
+}
+
+/* The scroller. As a stacking context of its own it lets the band lie below
+   the text without the text being positioned: Reading view measures its
+   sections from the scroller, and a positioned sizer would take its place. */
+.workspace-leaf-content .view-content > .markdown-source-view.mod-cm6 > .cm-editor > .cm-scroller.tufte-banner-host,
+.workspace-leaf-content .view-content > .markdown-reading-view > .markdown-preview-view.tufte-banner-host {
+  position: relative;
+  isolation: isolate;
+  padding-top: calc(var(--tufte-banner-height) + var(--tufte-banner-note-offset));
+}
+
+/* Below the editor's selection layer too, which sits at -2. */
+.tufte-banner {
+  position: absolute;
+  z-index: -3;
+  top: 0;
+  left: var(--tufte-banner-padding);
+  right: var(--tufte-banner-padding);
+  height: var(--tufte-banner-height);
+  border-radius: var(--tufte-banner-radius);
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  background-color: rgba(0, 0, 0, 0.2);
+  background-image: var(--tufte-banner-image);
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: calc(50% + var(--tufte-banner-x)) calc(50% + var(--tufte-banner-y));
+  box-shadow: inset 0 2px 4px 1px rgba(0, 0, 0, 0.1);
+}
+.tufte-banner.is-repeating {
+  background-repeat: repeat;
+  background-size: auto;
+}
+/* The foot has faded into the page: square corners there leave no hairline. */
+.tufte-banner.is-faded {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.tufte-banner.is-faded::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--tufte-banner-fade);
 }

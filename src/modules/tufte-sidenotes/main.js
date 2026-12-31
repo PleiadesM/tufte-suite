@@ -61,11 +61,23 @@ const MARGINNOTE_REVEALED_CLASS = "tufte-marginnote-revealed";
 // breakpoint. The CSS hides the marginalia and turns the markers into toggles
 // at this pane width; the tap handler must agree about when that's in effect.
 const COLLAPSE_BREAKPOINT_PX = 760;
+const NOTE_SELECTOR =
+  '.callout[data-callout="sidenote"], .callout[data-callout="marginnote"]';
+// Everything that can float in the margin and so shares the notes'
+// `clear: right` queue: notes, margin figures, captions of default figures.
+const MARGIN_SELECTOR =
+  NOTE_SELECTOR +
+  ', .callout[data-callout="figure-margin"], .tufte-fig-caption-holder';
 
 module.exports = class TufteSidenotesPlugin extends Plugin {
   async onload() {
     this.pendingHydrates = new WeakMap();
     this.refreshScheduled = false;
+    this.leveler = new NoteLeveler();
+    this.register(() => {
+      this.leveler.closed = true;
+      this.leveler.release();
+    });
     this.syncEnabledClass();
     this.register(() => {
       document.body?.classList.remove(ENABLED_CLASS);
@@ -73,6 +85,7 @@ module.exports = class TufteSidenotesPlugin extends Plugin {
     });
 
     this.registerMarkdownPostProcessor((el, ctx) => {
+      this.leveler.remember(el, ctx);
       // Synchronous work first: inline `[^N]` markers in prose. Doing
       // this in the postprocessor body — not a deferred RAF — means the
       // wrapped <sup> is in place before Obsidian hands the section
@@ -256,7 +269,11 @@ module.exports = class TufteSidenotesPlugin extends Plugin {
     const observer = new MutationObserver(refresh);
     observer.observe(document.body, { childList: true, subtree: true });
 
-    const themeObserver = new MutationObserver(refresh);
+    const themeObserver = new MutationObserver(() => {
+      refresh();
+      // Text size, theme mode or a module toggle may have moved the lines.
+      this.leveler.scheduleAll();
+    });
     themeObserver.observe(document.body, {
       attributes: true,
       attributeFilter: ["class", "style"]
@@ -286,7 +303,10 @@ module.exports = class TufteSidenotesPlugin extends Plugin {
   }
 
   refreshLivePreview() {
-    if (!this.syncEnabledClass()) return;
+    if (!this.syncEnabledClass()) {
+      this.leveler.release();
+      return;
+    }
 
     document.querySelectorAll(".markdown-preview-view").forEach((root) => {
       // Title-based labelling for every visible sidenote callout. New
@@ -334,6 +354,7 @@ module.exports = class TufteSidenotesPlugin extends Plugin {
         wrapStrippedFootnoteRefsFromSource(root, source);
       }
     }
+    this.leveler.sync(leaves);
   }
 
   queueHydrate(el, ctx) {
@@ -507,6 +528,9 @@ module.exports = class TufteSidenotesPlugin extends Plugin {
   }
 };
 
+// For the tests: the arithmetic runs without a layout.
+module.exports.stackMarginItems = stackMarginItems;
+
 function isReadingViewContent(el) {
   if (!el?.closest) return false;
   if (el.closest(".markdown-source-view.mod-cm6")) return false;
@@ -530,6 +554,566 @@ function isCollapsedPane(el) {
   const pane = el?.closest?.(".markdown-reading-view");
   if (!pane) return false;
   return pane.clientWidth <= COLLAPSE_BREAKPOINT_PX;
+}
+
+// --- level notes with their text (Reading view) ---------------------------
+
+// Obsidian renders a note's callout as a block of its own after (or before)
+// its paragraph, so the float starts there. The leveler moves each note to
+// the line it annotates by writing `margin-top` on its callout, and nothing
+// else: a float's margin moves neither the text nor the section heights that
+// Obsidian caches for its virtual display.
+//
+// Passes only read until they have a changed margin to write. They run after
+// layout and before paint (ResizeObserver) when something changed size or
+// sections were attached, else in the next animation frame.
+class NoteLeveler {
+  constructor() {
+    this.views = new Map(); // .markdown-preview-view -> its state
+    this.contexts = new WeakMap(); // margin note callout -> postprocessor ctx
+    this.closed = false; // unloaded: a refresh still under way must not track
+  }
+
+  remember(el, ctx) {
+    el.querySelectorAll?.('.callout[data-callout="marginnote"]').forEach(
+      (callout) => this.contexts.set(callout, ctx)
+    );
+  }
+
+  // Track the Reading view of every Markdown leaf, popout windows included.
+  sync(leaves) {
+    if (this.closed) return;
+    const roots = new Set();
+    for (const leaf of leaves) {
+      leaf.view?.containerEl
+        ?.querySelectorAll?.(".markdown-reading-view > .markdown-preview-view")
+        .forEach((root) => roots.add(root));
+    }
+    for (const [root, view] of this.views) {
+      // A leaf moved to another window needs that window's observers.
+      if (!roots.has(root) || root.ownerDocument.defaultView !== view.win) {
+        this.untrack(root);
+      }
+    }
+    for (const root of roots) {
+      if (!this.views.has(root)) this.track(root);
+    }
+  }
+
+  track(root) {
+    const win = root.ownerDocument.defaultView;
+    if (!win?.ResizeObserver) return;
+    const view = {
+      root,
+      win,
+      frame: 0,
+      observed: new WeakSet(),
+      lifted: new Set(), // WeakRefs: sections come and go while scrolling
+      base: new WeakMap(), // callout -> the stylesheet's margin-top
+      placed: new WeakMap(), // callout -> its last wanted top and the queue above it
+      fonts: new Map()
+    };
+    view.sizes = new win.ResizeObserver(() => this.run(view));
+    view.nodes = new win.MutationObserver((records) => {
+      this.observeParts(view);
+      // Attached or detached sections change size, which brings a pass
+      // before this frame is painted. Other changes may not.
+      const sizer = getSizer(root);
+      if (records.some((record) => record.target !== sizer)) this.schedule(view);
+    });
+    view.onFonts = () => {
+      view.fonts.clear();
+      this.schedule(view);
+    };
+    this.views.set(root, view);
+    view.sizes.observe(root);
+    view.nodes.observe(root, { childList: true, subtree: true });
+    root.ownerDocument.fonts?.addEventListener?.("loadingdone", view.onFonts);
+    this.observeParts(view);
+    this.schedule(view);
+  }
+
+  untrack(root) {
+    const view = this.views.get(root);
+    if (!view) return;
+    this.views.delete(root);
+    view.sizes.disconnect();
+    view.nodes.disconnect();
+    // The fonts of the window the view was tracked in: the root may have moved.
+    view.win.document?.fonts?.removeEventListener?.("loadingdone", view.onFonts);
+    if (view.frame) view.win.cancelAnimationFrame(view.frame);
+    view.frame = 0;
+    clearLifts(view);
+  }
+
+  release() {
+    for (const root of Array.from(this.views.keys())) this.untrack(root);
+  }
+
+  // Sections carry image loads and reflowed text; the floats do not add to
+  // their section's height, so they are observed themselves.
+  observeParts(view) {
+    const parts = [
+      ...(getSizer(view.root)?.children || []),
+      ...view.root.querySelectorAll(MARGIN_SELECTOR)
+    ];
+    for (const part of parts) {
+      if (view.observed.has(part)) continue;
+      view.observed.add(part);
+      view.sizes.observe(part);
+    }
+  }
+
+  schedule(view) {
+    if (view.frame) return;
+    view.frame = view.win.requestAnimationFrame(() => this.run(view));
+  }
+
+  scheduleAll() {
+    for (const view of this.views.values()) this.schedule(view);
+  }
+
+  run(view) {
+    if (view.frame) view.win.cancelAnimationFrame(view.frame);
+    view.frame = 0;
+    if (this.views.get(view.root) !== view) return;
+    try {
+      levelNotes(view, this.contexts);
+    } catch (e) {
+      console.error("tufte-sidenotes: levelNotes", e);
+    }
+  }
+}
+
+function getSizer(root) {
+  return root.querySelector(":scope > .markdown-preview-sizer");
+}
+
+function levelNotes(view, contexts) {
+  const { root } = view;
+  if (!root.isConnected || !root.clientWidth) return;
+  if (isPrintExport(root) || !isReadingViewContent(root) || isCollapsedPane(root)) {
+    clearLifts(view);
+    return;
+  }
+  const sizer = getSizer(root);
+  if (!sizer) return;
+
+  const queue = collectMarginItems(view, sizer, contexts);
+  if (!queue.items.some(isMovable)) return;
+
+  // Where a float would start without the queue is known only while nothing
+  // pushes it down; otherwise it is estimated, and the layout that follows
+  // the write settles it. One round is the rule, a second one the exception.
+  for (let round = 0; round < 3; round++) {
+    readQueue(view, queue);
+    const stack = stackMarginItems(queue.items, queue.floor);
+    let wrote = false;
+    queue.items.forEach((item, i) => {
+      if (!isMovable(item)) return;
+      view.placed.set(item.el, {
+        at: item.sectionTop,
+        width: queue.width,
+        want: item.want,
+        floor: stack[i].floor
+      });
+      if (writeLift(view, item, stack[i].margin)) wrote = true;
+    });
+    if (!wrote) break;
+  }
+}
+
+// The margin's occupants in source order: "note" (moved to its line), "figure"
+// (margin figure, moved only out of a block's way), "caption" (never moved)
+// and "block" (in the text flow, but wide enough to reach into the margin).
+function collectMarginItems(view, sizer, contexts) {
+  const { root } = view;
+  const origin = sizer.getBoundingClientRect().top;
+  const items = [];
+  const sections = [];
+  let left = Infinity;
+
+  for (const section of sizer.children) {
+    if (isRendererHelper(section)) continue;
+    const entry = { section, rect: section.getBoundingClientRect(), floats: [] };
+    sections.push(entry);
+    for (const el of section.querySelectorAll(MARGIN_SELECTOR)) {
+      if (el.closest(".markdown-preview-view") !== root) continue;
+      if (isInsideCallout(el)) continue;
+      const style = view.win.getComputedStyle(el);
+      if (style.float !== "right") continue;
+      const rect = el.getBoundingClientRect();
+      if (!rect.width) continue;
+      left = Math.min(left, rect.left);
+      entry.floats.push({ el, style });
+    }
+  }
+
+  let refs = null;
+  for (const { section, rect, floats } of sections) {
+    const sectionTop = rect.top - origin;
+    if (!floats.length) {
+      if (rect.height && rect.left + section.scrollWidth > left + 1) {
+        items.push({ kind: "block", top: sectionTop, bottom: rect.bottom - origin });
+      }
+      continue;
+    }
+    for (const { el, style } of floats) {
+      const item = { kind: "caption", el, style, sectionTop };
+      items.push(item);
+      if (!el.matches(".callout")) continue;
+      item.kind = el.matches(NOTE_SELECTOR) ? "note" : "figure";
+      if (item.kind === "figure") continue;
+      refs = refs || collectRefs(root);
+      item.want = findWantedTop(view, el, sizer, refs, contexts, origin);
+    }
+  }
+
+  // Scrolling detaches the sections above. The first attached notes may have
+  // lost their line, or a stack they stood in, that way: keep them in place.
+  const width = root.clientWidth;
+  let floor = -Infinity;
+  const pusher = sizer.querySelector(":scope > .markdown-preview-pusher");
+  if (parseFloat(pusher?.style.marginBottom) > 0) {
+    const recall = (item) => {
+      const last = item && view.placed.get(item.el);
+      return last?.width === width && Math.abs(last.at - item.sectionTop) < 2 ? last : null;
+    };
+    for (const item of items) {
+      if (item.kind === "note") item.want ??= recall(item)?.want ?? null;
+    }
+    floor = recall(items.find((item) => item.kind !== "block"))?.floor ?? floor;
+  }
+  return { items, sizer, width, floor };
+}
+
+function isMovable(item) {
+  return item.kind === "note" || item.kind === "figure";
+}
+
+// A callout clips its content and grows with the floats in it: what floats
+// there is not in the page's margin, and moving it would move the text.
+function isInsideCallout(el) {
+  return Boolean(el.closest(".callout").parentElement.closest(".callout"));
+}
+
+function isRendererHelper(el) {
+  return (
+    el.classList.contains("markdown-preview-pusher") ||
+    el.classList.contains("search-highlight")
+  );
+}
+
+// `flow` is the lowest a float's margin box may start by its place in the
+// text; the `clear: right` queue can only push it further down.
+function readQueue(view, { items, sizer }) {
+  const origin = sizer.getBoundingClientRect().top;
+  let clear = -Infinity;
+  for (const item of items) {
+    if (item.kind === "block") continue;
+    const rect = item.el.getBoundingClientRect();
+    const margin = parseFloat(item.style.marginTop) || 0;
+    const start = rect.top - origin - margin;
+    item.height = rect.height;
+    item.after = parseFloat(item.style.marginBottom) || 0;
+    item.margin = margin;
+    if (!item.el.style.marginTop) view.base.set(item.el, margin);
+    item.before = view.base.get(item.el) ?? margin;
+    item.flow =
+      Math.abs(start - clear) > 0.5
+        ? start
+        : Math.min(start, estimateFlowTop(view, item.el) - origin);
+    clear = Math.max(clear, start + margin + item.height + item.after);
+  }
+}
+
+function estimateFlowTop(view, el) {
+  const previous = el.previousElementSibling;
+  if (previous) return previous.getBoundingClientRect().bottom;
+  const parent = el.parentElement;
+  const padding = parseFloat(view.win.getComputedStyle(parent).paddingTop) || 0;
+  return parent.getBoundingClientRect().top + parent.clientTop + padding;
+}
+
+// Pure arithmetic: items in source order, all positions on one vertical axis.
+//   note:    { kind, want (wanted top, null = none), height, flow, before, after }
+//   figure:  { kind, height, flow, before, after }
+//   caption: { kind, height, flow, before, after }
+//   block:   { kind, top, bottom }
+// `before`/`after` are the stylesheet's vertical margins; `floor` is where a
+// queue that is no longer rendered ended. Returns, per item, the margin-top
+// that puts it in place (null = the stylesheet's) and where the queue above
+// the item ended.
+function stackMarginItems(items, floor = -Infinity) {
+  const caps = new Map(); // index -> the lowest top that leaves a caption room
+  let spots = placeMarginItems(items, floor, caps);
+  items.forEach((item, index) => {
+    if (item.kind === "caption" && makeCaptionRoom(items, spots, index, floor, caps)) {
+      spots = placeMarginItems(items, floor, caps);
+    }
+  });
+  return spots.map(({ margin, above }) => ({ margin, floor: above }));
+}
+
+function placeMarginItems(items, floor, caps) {
+  let clear = -Infinity; // lower edge of the floats so far, their gap included
+  let wall = -Infinity; // lower edge of the blocks so far
+  return items.map((item, index) => {
+    if (item.kind === "block") {
+      wall = Math.max(wall, item.bottom);
+      return { margin: null, above: floor };
+    }
+    const start = Math.max(item.flow, clear);
+    const above = Math.max(clear, floor);
+    const styled = start + item.before;
+    let top = styled;
+    if (isMovable(item)) {
+      if (item.want != null) top = Math.max(item.want, above);
+      top = Math.min(top, caps.get(index) ?? Infinity);
+      top = avoidBlocks(items, index, top, above, wall);
+    }
+    clear = Math.max(clear, top + item.height + item.after);
+    return { margin: item.want == null && top === styled ? null : top - start, above, top, wall };
+  });
+}
+
+// Blocks stay where the text puts them. An item clears those above it; it ends
+// above the next one if there is room, else it starts below that one.
+function avoidBlocks(items, index, top, above, wall) {
+  const { height, after } = items[index];
+  let low = wall; // lower edge of the last block it has to stand under
+  if (top < wall) top = wall + after;
+  for (let i = index + 1; i < items.length; i++) {
+    const block = items[i];
+    if (block.kind !== "block") continue;
+    if (top < block.bottom) {
+      if (top + height <= block.top) break;
+      const raised = block.top - after - height;
+      if (raised >= Math.max(above, low)) {
+        top = raised;
+        break;
+      }
+      top = block.bottom + after;
+    }
+    low = Math.max(low, block.bottom);
+  }
+  return top;
+}
+
+// A caption stays beside its image unless the queue pushes it down. When that
+// puts it over or past a block it would clear on its own, the notes above it
+// move up as far as needed, or not at all when they cannot make enough room.
+function makeCaptionRoom(items, spots, index, floor, caps) {
+  const { height, flow, before } = items[index];
+  const { top } = spots[index];
+  const block = items.find(
+    (other, i) =>
+      i > index &&
+      other.kind === "block" &&
+      top + height > other.top &&
+      flow + before + height <= other.top
+  );
+  if (!block) return false;
+
+  const found = new Map();
+  let limit = block.top - height - before; // where the queue above has to end
+  for (let i = index - 1; i >= 0; i--) {
+    const item = items[i];
+    if (item.kind === "block") continue;
+    let cap = limit - item.after - item.height;
+    if (spots[i].top <= cap) break;
+    const own = item.flow + item.before;
+    if (item.kind === "note" || (item.kind === "figure" && clearBlocks(items, i, own) < own)) {
+      cap = clearBlocks(items, i, cap);
+      if (cap < spots[i].wall) return false;
+      found.set(i, cap);
+      limit = cap;
+    } else {
+      if (own > cap) return false;
+      limit = cap - item.before;
+    }
+  }
+  if (found.size && limit < floor) return false;
+  for (const [i, cap] of found) caps.set(i, cap);
+  return found.size > 0;
+}
+
+// The lowest top, `top` at most, where the item is off every block after it.
+function clearBlocks(items, index, top) {
+  const { height, after } = items[index];
+  for (let i = items.length - 1; i > index; i--) {
+    const block = items[i];
+    if (block.kind === "block" && top < block.bottom && top + height > block.top) {
+      top = block.top - after - height;
+    }
+  }
+  return top;
+}
+
+function writeLift(view, item, margin) {
+  const { el } = item;
+  const lifted = Boolean(el.style.marginTop);
+  if (margin === null) {
+    if (!lifted) return false;
+    clearLift(el);
+    return true;
+  }
+  if (Math.abs(margin - item.margin) < 0.5) return false;
+  // The stylesheet's margin is `!important`.
+  el.style.setProperty("margin-top", `${Math.round(margin * 100) / 100}px`, "important");
+  if (!lifted) view.lifted.add(new WeakRef(el));
+  return true;
+}
+
+function clearLift(el) {
+  el.style.removeProperty("margin-top");
+  if (!el.getAttribute("style")) el.removeAttribute("style");
+}
+
+function clearLifts(view) {
+  for (const ref of view.lifted) {
+    const el = ref.deref();
+    if (el) clearLift(el);
+  }
+  view.lifted.clear();
+}
+
+function collectRefs(root) {
+  const refs = new Map();
+  root.querySelectorAll("sup.tufte-sidenote-ref, sup.footnote-ref").forEach((sup) => {
+    if (sup.closest(".markdown-preview-view") !== root || sup.closest(MARGIN_SELECTOR)) return;
+    const label = readMarkerLabel(sup);
+    if (!label) return;
+    const key = normalizeFootnoteId(label);
+    if (!refs.has(key)) refs.set(key, []);
+    refs.get(key).push(sup);
+  });
+  return refs;
+}
+
+// The top that puts the note's first line on its target line's baseline, or
+// null when there is no target on the page.
+function findWantedTop(view, callout, sizer, refs, contexts, origin) {
+  const own = callout.getBoundingClientRect();
+  const label =
+    callout.dataset.callout === "sidenote" &&
+    (callout.dataset.tufteFootnoteId || readExplicitTitleLabel(callout));
+  let target = null;
+  if (label) {
+    // A number used twice belongs to the nearest mark.
+    let nearest = Infinity;
+    const at = callout.parentElement.getBoundingClientRect().top;
+    for (const sup of refs.get(normalizeFootnoteId(label)) || []) {
+      const line = readFirstLine(view, sup);
+      if (!line || Math.abs(line.top - at) >= nearest) continue;
+      nearest = Math.abs(line.top - at);
+      target = line;
+    }
+  } else {
+    const block = findAnnotatedBlock(callout, sizer, contexts);
+    target = block && (readFirstLine(view, block) || block.getBoundingClientRect());
+  }
+  if (!target) return null;
+
+  const line = readFirstLine(view, callout.querySelector(".callout-content") || callout);
+  // An image has no baseline: align the tops instead.
+  if (line?.baseline == null || target.baseline == null) return target.top - origin;
+  return target.baseline - (line.baseline - own.top) - origin;
+}
+
+// A margin note belongs to the block above it. It belongs to the block below
+// when the source has it touching only that one, or when a heading is above.
+function findAnnotatedBlock(callout, sizer, contexts) {
+  const above = findAdjacentBlock(callout, "previousElementSibling", sizer);
+  if (
+    above &&
+    !above.matches("h1, h2, h3, h4, h5, h6") &&
+    !above.querySelector(":scope > :is(h1, h2, h3, h4, h5, h6)") &&
+    !touchesOnlyBelow(getSectionInfo(contexts.get(callout) || {}, callout))
+  ) {
+    return above;
+  }
+  return findAdjacentBlock(callout, "nextElementSibling", sizer) || above;
+}
+
+function touchesOnlyBelow(sectionInfo) {
+  if (typeof sectionInfo?.text !== "string" || !hasLineRange(sectionInfo)) return false;
+  const lines = sectionInfo.text.split("\n");
+  const isBlank = (line) => !(lines[line] || "").trim();
+  return isBlank(sectionInfo.lineStart - 1) && !isBlank(sectionInfo.lineEnd + 1);
+}
+
+function findAdjacentBlock(el, sibling, sizer) {
+  let node = el;
+  while (node && node !== sizer) {
+    for (let next = node[sibling]; next; next = next[sibling]) {
+      if (next.matches(".mod-header, .mod-footer")) return null;
+      if (isRendererHelper(next) || next.matches(MARGIN_SELECTOR)) continue;
+      // Sections that hold only floats, comments or properties have no height.
+      if (next.getBoundingClientRect().height) return next;
+    }
+    node = node.parentElement;
+  }
+  return null;
+}
+
+// The first rendered line in `root`: its top and baseline in viewport
+// coordinates, or only a top when an image comes first.
+function readFirstLine(view, root) {
+  const doc = root.ownerDocument;
+  const { NodeFilter: Filter } = view.win;
+  const walker = doc.createTreeWalker(root, Filter.SHOW_ELEMENT | Filter.SHOW_TEXT, {
+    acceptNode: (node) =>
+      node.nodeType === 1 && node.matches(MARGIN_SELECTOR)
+        ? Filter.FILTER_REJECT
+        : Filter.FILTER_ACCEPT
+  });
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    if (node.nodeType === 1) {
+      if (!node.matches("img, video, iframe")) continue;
+      const rect = node.getBoundingClientRect();
+      if (rect.height) return { top: rect.top, baseline: null };
+      continue;
+    }
+    const index = node.data.search(/\S/);
+    if (index < 0) continue;
+    const range = doc.createRange();
+    range.setStart(node, index);
+    range.setEnd(node, index + 1);
+    const rect = range.getClientRects()[0];
+    if (!rect?.height) continue;
+    return { top: rect.top, baseline: readBaseline(view, node.parentElement, rect) };
+  }
+  return null;
+}
+
+// A character's box spans the ascent and descent of its font, whatever the
+// line height; a superscript's own baseline sits a third of its parent's font
+// size plus a pixel above the line's (the browser's rule for `super`).
+function readBaseline(view, el, rect) {
+  let style = view.win.getComputedStyle(el);
+  let baseline = rect.top + rect.height * readAscentShare(view, el.ownerDocument, style);
+  for (let node = el; style.display === "inline" && node.parentElement; ) {
+    const parent = view.win.getComputedStyle(node.parentElement);
+    if (style.verticalAlign === "super") baseline += parseFloat(parent.fontSize) / 3 + 1;
+    node = node.parentElement;
+    style = parent;
+  }
+  return baseline;
+}
+
+function readAscentShare(view, doc, style) {
+  const font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  if (!view.fonts.has(font)) {
+    view.canvas = view.canvas || doc.createElement("canvas").getContext("2d");
+    view.canvas.font = font;
+    const metrics = view.canvas.measureText("x");
+    const ascent = Math.round(metrics.fontBoundingBoxAscent);
+    const descent = Math.round(metrics.fontBoundingBoxDescent);
+    view.fonts.set(font, ascent / (ascent + descent));
+  }
+  return view.fonts.get(font);
 }
 
 function readMarkerLabel(marker) {
