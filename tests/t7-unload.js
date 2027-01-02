@@ -72,7 +72,7 @@ module.exports = async function t7() {
   ok(r.commands.size === 13, "13 commands before unload");
   ok(r.domListeners.length === 6, "6 dom listeners before unload");
   ok(r.settingTabs.length === 1, "1 setting tab before unload");
-  ok(r.editorExtensions.length === 1, "1 editor extension before unload");
+  ok(r.editorExtensions.length === 2, "2 editor extensions before unload");
   ok(
     env.document.body.classList.contains("tufte-sidenotes-enabled"),
     "body carries tufte-sidenotes-enabled before unload"

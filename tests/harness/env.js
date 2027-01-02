@@ -553,6 +553,7 @@ function makeEnv(opts = {}) {
     MarkdownView,
     TFile,
     TFolder,
+    editorEditorField: {},
     editorLivePreviewField: {},
     addIcon: (name, svg) => registries.icons.push({ op: "addIcon", name }),
     setIcon: (el, name) => registries.icons.push({ op: "setIcon", name }),

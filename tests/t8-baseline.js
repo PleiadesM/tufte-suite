@@ -50,7 +50,7 @@ function checkEmbedding() {
 
 const EXPECT = {
   backlinks: { processors: 0, extensions: 0, commands: 0, domListeners: 0, wsEvents: 3 },
-  figures: { processors: 1, extensions: 0, commands: 5, domListeners: 4, wsEvents: 4 },
+  figures: { processors: 1, extensions: 1, commands: 5, domListeners: 4, wsEvents: 4 },
   inline: { processors: 1, extensions: 1, commands: 3, domListeners: 0, wsEvents: 0 },
   sidenotes: { processors: 1, extensions: 0, commands: 3, domListeners: 2, wsEvents: 3 },
   // In the plain harness env there are no workspace internals to wrap, so

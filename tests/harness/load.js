@@ -93,12 +93,20 @@ function makeFakeRequire(env) {
       ViewPlugin: { fromClass: (cls, spec) => ({ cls, spec }) },
       Decoration: {
         mark: (s) => ({ mark: s }),
-        replace: (s) => ({ replace: s }),
+        replace: (s) => ({
+          replace: s,
+          range(from, to) {
+            return { from, to, value: this };
+          }
+        }),
+        set: (ranges) => ranges,
         none: []
       },
+      EditorView: { decorations: { from: (field, get) => ({ field, get }) } },
       WidgetType: class {}
     },
     "@codemirror/state": {
+      StateField: { define: (spec) => ({ spec }) },
       RangeSetBuilder: class {
         add() {}
         finish() {
@@ -107,7 +115,8 @@ function makeFakeRequire(env) {
       }
     },
     "@codemirror/language": {
-      syntaxTree: () => ({ resolveInner: () => null })
+      // A test can put its own tree on the fake state.
+      syntaxTree: (state) => (state && state.tree) || { resolveInner: () => null }
     }
   };
   return function fakeRequire(id) {

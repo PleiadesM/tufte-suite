@@ -68,7 +68,7 @@ module.exports = async function t6() {
   }
   eq(plugin.settingSections.length, 4, "figures on: settings section restored");
   eq(r.settingTabs.length, 1, "figures on: still exactly one setting tab");
-  eq(r.editorExtensions.length, 1, "figures on: one editor extension");
+  eq(r.editorExtensions.length, 2, "figures on: figures' and inline's editor extensions");
   deepEq(
     plugin.loadedSubs.map((s) => s.manifest.id),
     ["tufte-backlinks", "tufte-figures", "tufte-inline", "tufte-sidenotes", "tufte-explorer", "tufte-progress", "tufte-banner"],

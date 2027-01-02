@@ -4,8 +4,13 @@ const {
   Modal,
   Setting,
   PluginSettingTab,
-  Notice
+  Notice,
+  editorEditorField,
+  editorLivePreviewField
 } = require("obsidian");
+const { Decoration, EditorView, ViewPlugin } = require("@codemirror/view");
+const { StateField } = require("@codemirror/state");
+const { syntaxTree } = require("@codemirror/language");
 
 // --- Localized UI strings ---------------------------------------------------
 // Keyed by the exact English literal; tt() falls back to its input, so the
@@ -183,6 +188,7 @@ module.exports = class TufteFiguresPlugin extends Plugin {
     );
 
     this.addSettingTab(new FigureSettingTab(this.app, this));
+    this.registerEditorExtension([figureAnchorField, pressedButtonWatcher]);
 
     this.addCommand({
       id: "insert-figure",
@@ -2229,6 +2235,118 @@ function hideOrphanFigureAnchors(root) {
     if (/^\^fig-\d+$/.test(t)) p.style.display = "none";
   });
 }
+
+// --- Live Preview: the anchor line folded away ---------------------------
+
+// `^fig-N` stands on a line of its own under the figure, and Obsidian shows
+// it there as plain text. Fold it away together with the blank lines above it,
+// the way Obsidian folds the frontmatter, so the text follows the figure. The
+// lines are back while the cursor is in the figure or its anchor, just as the
+// figure's own source is, and always in Source mode. An anchor with no figure
+// above it stays in sight, and so does one in code.
+//
+// The fold is part of the editor's state: CodeMirror lays the text out with it
+// from the start. Folding lines after they were drawn made the text flicker.
+const anchorFold = Decoration.replace({ block: true });
+
+// Every figure callout followed by its anchor: where the figure starts, and
+// the lines to fold (first blank line to anchor).
+function findFigureAnchors(doc) {
+  const found = [];
+  let pos = 0;
+  let figure = -1;
+  let gap = -1;
+  let inQuote = false;
+  for (const text of doc.iterLines()) {
+    if (/^ {0,3}>/.test(text)) {
+      if (!inQuote) {
+        const header = text.match(CALLOUT_HEADER_RE);
+        figure = header && FIGURE_CALLOUT_TYPES.has(header[2].toLowerCase()) ? pos : -1;
+        gap = -1;
+      }
+      inQuote = true;
+    } else {
+      inQuote = false;
+      if (figure >= 0) {
+        if (!text.trim()) {
+          if (gap < 0) gap = pos;
+        } else {
+          if (gap >= 0 && ANCHOR_LINE_RE.test(text)) {
+            found.push({ figure, from: gap, to: pos + text.length });
+          }
+          figure = -1;
+        }
+      }
+    }
+    pos += text.length + 1;
+  }
+  return found;
+}
+
+function isInCode(state, pos) {
+  let node = syntaxTree(state).resolveInner(pos, 1);
+  while (node) {
+    if (/code/i.test(node.type.name || "")) return true;
+    node = node.parent;
+  }
+  return false;
+}
+
+function foldFigureAnchors(state, anchors) {
+  if (!anchors.length || !state.field(editorLivePreviewField, false)) return Decoration.none;
+  // Obsidian shows a callout's source only while the editor has the focus.
+  const focused = state.field(editorEditorField, false)?.hasFocus;
+  const ranges = focused ? state.selection.ranges : [];
+  return Decoration.set(
+    anchors
+      .filter((a) => !ranges.some((r) => r.from <= a.to && r.to >= a.figure))
+      .filter((a) => !isInCode(state, a.figure) && !isInCode(state, a.to - 1))
+      .map((a) => anchorFold.range(a.from, a.to))
+  );
+}
+
+// The mouse button pressed last. Obsidian leaves its callouts as they are while
+// the left one is down, and redraws them when it is released.
+let pressedButton = 0;
+const pressedButtonWatcher = ViewPlugin.fromClass(
+  class {
+    constructor(view) {
+      this.dom = view.scrollDOM;
+      this.onDown = (event) => {
+        pressedButton = event.button;
+      };
+      this.dom.addEventListener("mousedown", this.onDown, true);
+    }
+    destroy() {
+      this.dom.removeEventListener("mousedown", this.onDown, true);
+    }
+  }
+);
+
+const figureAnchorField = StateField.define({
+  create(state) {
+    const anchors = findFigureAnchors(state.doc);
+    return { anchors, folds: foldFigureAnchors(state, anchors) };
+  },
+  update(value, tr) {
+    const { startState, state } = tr;
+    // Obsidian sends an effect when the focus changes, and sets the selection
+    // once more, no longer as a pointer's, when the left button is released.
+    if (
+      !tr.docChanged &&
+      !tr.effects.length &&
+      (!tr.selection || (pressedButton === 0 && tr.isUserEvent("select.pointer"))) &&
+      startState.field(editorLivePreviewField, false) === state.field(editorLivePreviewField, false) &&
+      // The parser can reach a code block after the text is on screen.
+      syntaxTree(startState) === syntaxTree(state)
+    ) {
+      return value;
+    }
+    const anchors = tr.docChanged ? findFigureAnchors(state.doc) : value.anchors;
+    return { anchors, folds: foldFigureAnchors(state, anchors) };
+  },
+  provide: (field) => EditorView.decorations.from(field, (value) => value.folds)
+});
 
 // --- modal ---------------------------------------------------------------
 

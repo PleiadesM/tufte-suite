@@ -75,7 +75,7 @@ module.exports = async function t9() {
     "canonical processor order restored"
   );
   eq(r.commands.size, 13, "all commands back exactly once");
-  eq(r.editorExtensions.length, 1, "exactly one editor extension");
+  eq(r.editorExtensions.length, 2, "exactly one editor extension each from figures and inline");
   eq(plugin.settingSections.length, 4, "exactly one figures settings section (plus explorer's, progress's and banner's)");
   eq(r.domListeners.length, 6, "document listener count back to baseline");
 

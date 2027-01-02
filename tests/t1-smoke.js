@@ -63,8 +63,11 @@ async function runVariant(addChildAutoloads, golden) {
     ["tufte-figures", "tufte-inline", "tufte-sidenotes"],
     label + ": post-processor registration order"
   );
-  eq(r.editorExtensions.length, 1, label + ": editor extension count");
-  eq(r.editorExtensions[0].pluginId, "tufte-inline", label + ": editor extension owner");
+  deepEq(
+    r.editorExtensions.map((e) => e.pluginId),
+    ["tufte-figures", "tufte-inline"],
+    label + ": editor extension owners"
+  );
 
   const ids = [...r.commands.keys()].sort();
   deepEq(ids, EXPECTED_COMMANDS.slice().sort(), label + ": exact command id set");

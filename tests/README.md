@@ -31,7 +31,7 @@ and evaluated with `new Function(...)`; nothing under the vault is ever written.
 | `harness/load.js` | Reads plugin files as text, evaluates them in sloppy mode with the fake `require` and the shadowed globals. |
 | `harness/fixtures.js` | The fixture corpus (pure data; each env builds its own identical copy). |
 | `harness/assert.js` | Tiny assertion helpers with readable diffs. |
-| `t1…t18`, `run-all.js` | The tests. |
+| `t1…t19`, `run-all.js` | The tests. |
 
 ---
 
@@ -332,6 +332,13 @@ with the key saved sets the class, that turning it off removes both and
 keeps all other saved data, that unloading the Suite removes the class, and
 that the row is translated (German). How the borders look is the theme's
 CSS and is not covered here.
+
+**t19** covers the `^fig-N` line in Live Preview (`tufte-figures`, added
+2027-01-01): which lines are folded away with which anchor, that an anchor
+without a figure stays, that the fold opens while the selection touches the
+figure or its anchor in a focused editor, that Source mode and code show
+everything, and when the folds are worked out again (not while the mouse is
+down). The real editor is not covered here.
 
 ### No behavioural differences found
 

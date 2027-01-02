@@ -88,6 +88,10 @@ Note Banner is a rewrite based on [Simple Banner](https://github.com/eatcodeplay
 
 ## Changelog
 
+- **1.6.3** (2027-01-01)
+  - Live Preview no longer shows a figure's `^fig-N` line
+  - The line returns while you edit the figure
+  - Pair with theme Tufte 1.26.1
 - **1.6.2** (2026-12-31)
   - Shorten the plugin's description to fit the directory's limit
 - **1.6.1** (2026-12-30)
